@@ -1,0 +1,7 @@
+node_modules
+dist
+.gauntlet/run-*/
+.gauntlet/last-failures.json
+.gauntlet/screenshots
+.DS_Store
+*.tsbuildinfo

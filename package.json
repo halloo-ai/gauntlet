@@ -1,0 +1,53 @@
+{
+  "name": "gauntlet-verify",
+  "version": "0.1.0",
+  "description": "An adversarial verification framework built for AI coding agents — locked contracts, old-vs-new worktree oracle, line-scoped mutation gate, UI & visual probes, and token-budgeted JSON verdicts.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kk261297/gauntlet.git"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "gauntlet": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "skills",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && chmod +x dist/cli.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "gauntlet": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
+    "fast-check": "^4.11.0",
+    "happy-dom": "^21.0.4",
+    "playwright-core": "^1.65.2",
+    "typescript": "^5.9.3"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@vitejs/plugin-react": "^5.2.0",
+    "react": "^19.1.10",
+    "react-dom": "^19.1.10",
+    "tsx": "^4.23.15",
+    "vitest": "4.1.12",
+    "zod": "^4.6.7"
+  }
+}

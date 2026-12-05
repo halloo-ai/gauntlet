@@ -1,0 +1,34 @@
+name: Bug / Change with Gauntlet Contract
+description: Report a bug or behavior change with an optional locked Gauntlet verification contract
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is happening vs what should happen?
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: Affected Module / Exported Function
+      placeholder: e.g. src/pricing.ts#applyDiscount
+  - type: textarea
+    id: contract
+    attributes:
+      label: Gauntlet Contract (optional — locks with `gauntlet lock --issue <N>`)
+      description: Paste a TypeScript Gauntlet contract; the coding agent must return a passing verdict against this locked contract.
+      render: ts gauntlet-contract
+      placeholder: |
+        import { contract, invariant, forbid } from "gauntlet-verify"
+        import { targetFn } from "../src/..."
+
+        export default contract(targetFn, {
+          intent: "...",
+          invariants: [
+            invariant("rule name", (result, args) => true),
+          ],
+          forbid: [forbid.throws(), forbid.mutatesInput()],
+        })
