@@ -77,8 +77,8 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable} dark`}>
-      <body className="min-h-screen bg-[#09090b] text-zinc-100 antialiased selection:bg-amber-400/20 selection:text-amber-200">
+    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
+      <body className="min-h-screen bg-[#faf9f6] text-[#111113] antialiased selection:bg-[#d9381e]/15 selection:text-[#111113]">
         {children}
       </body>
     </html>

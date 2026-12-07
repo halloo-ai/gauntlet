@@ -1,7 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { Check, Copy, FileCode2, FileJson, Terminal } from "lucide-react"
+import { Check, Copy } from "lucide-react"
+import { CodeBlock } from "./CodeBlock"
 
 const CONTRACT_CODE = `import { contract, invariant, forbid, changes, fc } from "gauntlet-verify"
 import { applyDiscount } from "../src/pricing"
@@ -65,65 +66,69 @@ type StepKey = "contract" | "run" | "verdict"
 
 const STEPS: {
   key: StepKey
+  num: string
   label: string
   filename: string
-  icon: typeof FileCode2
+  lang: "ts" | "bash" | "json"
   code: string
   caption: string
 }[] = [
   {
     key: "contract",
-    label: "1. Write & Lock Contract",
+    num: "01",
+    label: "Lock contract",
     filename: "contracts/applyDiscount.contract.ts",
-    icon: FileCode2,
+    lang: "ts",
     code: CONTRACT_CODE,
     caption:
       "Declare invariants, forbidden behaviors, and allowed diffs before the agent edits code. Locking writes a SHA-256 hash into .gauntlet/locks/.",
   },
   {
     key: "run",
-    label: "2. Run Diff-Scoped Verify",
-    filename: "terminal",
-    icon: Terminal,
+    num: "02",
+    label: "Run diff-scoped verify",
+    filename: "shell",
+    lang: "bash",
     code: RUN_COMMANDS,
     caption:
-      "Gauntlet reads git diff, maps changed exports and direct callers via the TypeScript compiler API, and runs adversarial inputs against old vs. new code in a detached git worktree.",
+      "Reads git diff, maps changed exports and direct callers via the TypeScript compiler API, and runs adversarial inputs against old vs. new code in a detached git worktree.",
   },
   {
     key: "verdict",
-    label: "3. Read JSON Verdict",
-    filename: "verdict.json (~190 tokens)",
-    icon: FileJson,
+    num: "03",
+    label: "Read JSON verdict",
+    filename: "verdict.json · ~190 tokens",
+    lang: "json",
     code: VERDICT_JSON,
     caption:
-      "Capped by --budget 2000tok. No 400-line ANSI stack traces — just the broken invariant, minimal shrunk counterexample, file:line, and fixed classification.",
+      "Capped by --budget 2000tok. No 400-line ANSI stack traces — only the broken rule, minimal shrunk counterexample, file:line, and fixed classification.",
   },
 ]
 
 const VERDICTS = [
   {
     code: "IMPL_BUG",
-    badgeClass: "border-rose-500/30 bg-rose-500/10 text-rose-300",
+    dot: "bg-[#d9381e]",
     meaning: "New code breaks a locked invariant, forbid rule, or mutation gate.",
     move: "Fix the implementation and rerun.",
   },
   {
     code: "TEST_BUG",
-    badgeClass: "border-zinc-700 bg-zinc-800/80 text-zinc-300",
+    dot: "bg-[#8a8a93]",
     meaning: "Auto-generated invalid input threw identically on the base commit.",
-    move: "Dropped automatically by Gauntlet — no agent action.",
+    move: "Dropped automatically by Gauntlet. No action.",
   },
   {
     code: "CONTRACT_AMBIGUOUS",
-    badgeClass: "border-amber-500/30 bg-amber-500/10 text-amber-300",
+    dot: "bg-[#c27803]",
     meaning: "Old and new code differ where invariants pass and no changes() rule permits it.",
     move: "Stop and ask the human to clarify the spec.",
   },
   {
     code: "GOALPOST_MOVED",
-    badgeClass: "border-violet-500/30 bg-violet-500/10 text-violet-300",
+    dot: "bg-[#6d28d9]",
     meaning: "The contract file was edited after its .gauntlet/locks/ hash was locked.",
-    move: "Stop immediately — human reviews contract_diff.",
+    move: "Stop immediately. Human reviews contract_diff.",
   },
 ]
 
@@ -144,17 +149,16 @@ export function WalkthroughTabs() {
   }
 
   return (
-    <div className="space-y-8">
-      <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950/90 shadow-2xl shadow-black/40">
-        {/* Step Tabs */}
+    <div className="space-y-12">
+      <div className="overflow-hidden rounded-lg border border-[#24262b] bg-[#111214] shadow-[0_12px_36px_-16px_rgba(17,17,19,0.35)]">
+        {/* Workbench Tab Bar */}
         <div
           role="tablist"
           aria-label="Gauntlet verification workflow"
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-900/60 px-3 py-2.5 sm:px-4"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-[#24262b] bg-[#18191c] px-3 py-2 sm:px-4"
         >
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
             {STEPS.map((step) => {
-              const Icon = step.icon
               const isSelected = step.key === active
               return (
                 <button
@@ -163,13 +167,15 @@ export function WalkthroughTabs() {
                   type="button"
                   aria-selected={isSelected}
                   onClick={() => setActive(step.key)}
-                  className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm ${
+                  className={`inline-flex cursor-pointer items-center gap-2 rounded px-3 py-1.5 font-mono text-xs transition-colors ${
                     isSelected
-                      ? "bg-amber-400/15 text-amber-200 ring-1 ring-amber-400/40"
-                      : "text-zinc-400 hover:bg-zinc-800/80 hover:text-zinc-200"
+                      ? "bg-[#111214] text-white ring-1 ring-[#2f3238]"
+                      : "text-[#8e9199] hover:text-[#d4d4d8]"
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className={isSelected ? "text-[#ff6b4a]" : "text-[#5a5d66]"}>
+                    {step.num}
+                  </span>
                   <span>{step.label}</span>
                 </button>
               )
@@ -177,22 +183,22 @@ export function WalkthroughTabs() {
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="hidden font-mono text-xs text-zinc-500 md:inline">
+            <span className="hidden font-mono text-[11px] text-[#787a82] md:inline">
               {current.filename}
             </span>
             <button
               type="button"
               onClick={handleCopy}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs text-zinc-300 transition-colors hover:border-zinc-700 hover:text-white"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-[#2f3238] bg-[#111214] px-2.5 py-1 font-mono text-[11px] text-[#c4c6cc] transition-colors hover:border-[#4b4e57] hover:text-white"
             >
               {copied ? (
                 <>
-                  <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                  <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
                   <span className="text-emerald-300">Copied</span>
                 </>
               ) : (
                 <>
-                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Copy className="h-3 w-3" aria-hidden="true" />
                   <span>Copy</span>
                 </>
               )}
@@ -201,45 +207,53 @@ export function WalkthroughTabs() {
         </div>
 
         {/* Code Body */}
-        <div className="overflow-x-auto p-4 sm:p-6">
-          <pre className="font-mono text-xs leading-relaxed text-zinc-200 sm:text-[13px]">
-            <code>{current.code}</code>
-          </pre>
+        <div className="p-4 sm:p-6">
+          <CodeBlock code={current.code} lang={current.lang} />
         </div>
 
         {/* Caption bar */}
-        <div className="border-t border-zinc-800/80 bg-zinc-900/40 px-4 py-3 text-xs text-zinc-400 sm:px-6 sm:text-sm">
+        <div className="border-t border-[#24262b] bg-[#16171a] px-4 py-3 text-xs leading-relaxed text-[#a1a3ab] sm:px-6">
           {current.caption}
         </div>
       </div>
 
-      {/* Verdict Classifications */}
+      {/* Verdict Classification Table */}
       <div>
-        <div className="mb-4 flex items-baseline justify-between gap-4">
-          <h3 className="text-base font-semibold text-zinc-100">
-            Fixed Verdicts, Fixed Agent Moves
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="text-sm font-semibold tracking-tight text-[#111113]">
+            Fixed verdicts, fixed agent moves
           </h3>
-          <span className="font-mono text-xs text-zinc-500">No ambiguous prose to rationalize</span>
+          <span className="font-mono text-xs text-[#6b6b73]">
+            No ambiguous prose for an LLM to rationalize
+          </span>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {VERDICTS.map((v) => (
-            <div
-              key={v.code}
-              className="flex flex-col justify-between rounded-xl border border-zinc-800 bg-zinc-900/40 p-4"
-            >
-              <div>
-                <span
-                  className={`inline-block rounded-md border px-2 py-0.5 font-mono text-xs font-semibold ${v.badgeClass}`}
-                >
-                  {v.code}
-                </span>
-                <p className="mt-3 text-xs leading-relaxed text-zinc-400">{v.meaning}</p>
-              </div>
-              <p className="mt-4 border-t border-zinc-800/80 pt-3 text-xs font-medium text-zinc-200">
-                → {v.move}
-              </p>
-            </div>
-          ))}
+
+        <div className="overflow-x-auto border-y border-[#e4e2da]">
+          <table className="w-full border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-[#e4e2da] font-mono text-[11px] uppercase tracking-wider text-[#6b6b73]">
+                <th className="py-3 pr-6 font-medium">Verdict</th>
+                <th className="py-3 pr-6 font-medium">Meaning</th>
+                <th className="py-3 font-medium">Agent&apos;s Next Move</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#eceae3]">
+              {VERDICTS.map((v) => (
+                <tr key={v.code} className="align-top">
+                  <td className="whitespace-nowrap py-3.5 pr-6 font-mono text-xs font-semibold text-[#111113]">
+                    <span className="inline-flex items-center gap-2">
+                      <span className={`h-2 w-2 rounded-full ${v.dot}`} aria-hidden="true" />
+                      {v.code}
+                    </span>
+                  </td>
+                  <td className="py-3.5 pr-6 text-[13.5px] leading-relaxed text-[#4b4b52]">
+                    {v.meaning}
+                  </td>
+                  <td className="py-3.5 text-[13.5px] font-medium text-[#111113]">{v.move}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

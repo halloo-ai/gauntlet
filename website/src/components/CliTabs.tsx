@@ -1,7 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { Check, Copy, GitBranch, Layout, Terminal } from "lucide-react"
+import { Check, Copy } from "lucide-react"
+import { CodeBlock } from "./CodeBlock"
 
 const CLI_CODE = `# Diff-scoped fast verification (1–3s)
 npx gauntlet verify --diff HEAD --tier fast --budget 2000tok
@@ -61,28 +62,28 @@ type TabKey = "cli" | "ui" | "ci"
 const TABS: {
   key: TabKey
   label: string
-  icon: typeof Terminal
+  lang: "bash" | "ts" | "yaml"
   code: string
   note: string
 }[] = [
   {
     key: "cli",
     label: "CLI Reference",
-    icon: Terminal,
+    lang: "bash",
     code: CLI_CODE,
     note: "Works out of the box with Vitest + TypeScript. Optional gauntlet.config.json lets you configure contractsDir, blockedHosts, secretEnvKeys, and DB setup hooks.",
   },
   {
     key: "ui",
     label: "UI & Browser Contracts",
-    icon: Layout,
+    lang: "ts",
     code: UI_CONTRACT_CODE,
     note: "Headless happy-dom prop fuzzing + semantic accessible-name / broken-text checks in fast tier, plus real Playwright Chromium layout geometry & screenshots in visual tier.",
   },
   {
     key: "ci",
-    label: "Blind Contract Skill & CI",
-    icon: GitBranch,
+    label: "GitHub Actions & Blind Skill",
+    lang: "yaml",
     code: CI_CODE,
     note: "Pair with skills/gauntlet-contract/SKILL.md so a separate blind agent drafts contracts strictly from the GitHub issue + exported TS signatures without reading implementation code.",
   },
@@ -105,15 +106,14 @@ export function CliTabs() {
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950/90">
+    <div className="overflow-hidden rounded-lg border border-[#24262b] bg-[#111214] shadow-[0_12px_36px_-16px_rgba(17,17,19,0.35)]">
       <div
         role="tablist"
         aria-label="CLI, UI Contracts, and CI setup"
-        className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-900/60 px-3 py-2.5 sm:px-4"
+        className="flex flex-wrap items-center justify-between gap-2 border-b border-[#24262b] bg-[#18191c] px-3 py-2 sm:px-4"
       >
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1">
           {TABS.map((tab) => {
-            const Icon = tab.icon
             const isSelected = tab.key === active
             return (
               <button
@@ -122,14 +122,13 @@ export function CliTabs() {
                 type="button"
                 aria-selected={isSelected}
                 onClick={() => setActive(tab.key)}
-                className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm ${
+                className={`inline-flex cursor-pointer items-center rounded px-3 py-1.5 font-mono text-xs transition-colors ${
                   isSelected
-                    ? "bg-amber-400/15 text-amber-200 ring-1 ring-amber-400/40"
-                    : "text-zinc-400 hover:bg-zinc-800/80 hover:text-zinc-200"
+                    ? "bg-[#111214] text-white ring-1 ring-[#2f3238]"
+                    : "text-[#8e9199] hover:text-[#d4d4d8]"
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{tab.label}</span>
+                {tab.label}
               </button>
             )
           })}
@@ -138,29 +137,27 @@ export function CliTabs() {
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs text-zinc-300 transition-colors hover:border-zinc-700 hover:text-white"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-[#2f3238] bg-[#111214] px-2.5 py-1 font-mono text-[11px] text-[#c4c6cc] transition-colors hover:border-[#4b4e57] hover:text-white"
         >
           {copied ? (
             <>
-              <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+              <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
               <span className="text-emerald-300">Copied</span>
             </>
           ) : (
             <>
-              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              <Copy className="h-3 w-3" aria-hidden="true" />
               <span>Copy</span>
             </>
           )}
         </button>
       </div>
 
-      <div className="overflow-x-auto p-4 sm:p-6">
-        <pre className="font-mono text-xs leading-relaxed text-zinc-200 sm:text-[13px]">
-          <code>{current.code}</code>
-        </pre>
+      <div className="p-4 sm:p-6">
+        <CodeBlock code={current.code} lang={current.lang} />
       </div>
 
-      <div className="border-t border-zinc-800/80 bg-zinc-900/40 px-4 py-3 text-xs text-zinc-400 sm:px-6 sm:text-sm">
+      <div className="border-t border-[#24262b] bg-[#16171a] px-4 py-3 text-xs leading-relaxed text-[#a1a3ab] sm:px-6">
         {current.note}
       </div>
     </div>

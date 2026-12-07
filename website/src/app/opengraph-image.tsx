@@ -17,84 +17,81 @@ export default function OpenGraphImage() {
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          backgroundColor: "#09090b",
-          backgroundImage:
-            "radial-gradient(circle at 80% 20%, rgba(245, 158, 11, 0.16), transparent 45%), linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px)",
-          backgroundSize: "100% 100%, 48px 48px, 48px 48px",
+          backgroundColor: "#faf9f6",
           padding: "64px 72px",
-          color: "#fafafa",
+          color: "#111113",
           fontFamily: "sans-serif",
         }}
       >
+        {/* Top bar */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-            <div
+          <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+            <svg viewBox="0 0 36 36" width="46" height="46" fill="none">
+              <rect x="1.5" y="1.5" width="33" height="33" rx="6" fill="#111113" />
+              <path d="M11 8.5H15V16.5H11V8.5Z" fill="#FAF9F6" />
+              <path d="M16.5 7H20.5V16.5H16.5V7Z" fill="#FAF9F6" />
+              <path d="M22 8.5H26V16.5H22V8.5Z" fill="#FAF9F6" />
+              <path d="M9.5 18.25H26.5V21.75H9.5V18.25Z" fill="#D9381E" />
+              <path d="M11 23.5H25L22.5 29H13.5L11 23.5Z" fill="#FAF9F6" />
+            </svg>
+            <span
               style={{
-                width: "44px",
-                height: "44px",
-                borderRadius: "10px",
-                backgroundColor: "#f59e0b",
-                color: "#09090b",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontWeight: 800,
-                fontSize: "24px",
+                fontSize: "28px",
+                fontWeight: 700,
+                letterSpacing: "-0.02em",
+                fontFamily: "monospace",
               }}
             >
-              G
-            </div>
-            <span style={{ fontSize: "28px", fontWeight: 700, letterSpacing: "-0.02em" }}>
-              gauntlet-verify
+              gauntlet
             </span>
           </div>
-          <div
+          <span
             style={{
-              padding: "8px 18px",
-              borderRadius: "9999px",
-              border: "1px solid rgba(245, 158, 11, 0.35)",
-              backgroundColor: "rgba(245, 158, 11, 0.1)",
-              color: "#fbbf24",
               fontSize: "18px",
-              fontWeight: 600,
+              color: "#6b6b73",
+              fontFamily: "monospace",
+              letterSpacing: "0.08em",
             }}
           >
-            Open Source · MIT
-          </div>
+            GAUNTLET-VERIFY · MIT
+          </span>
         </div>
 
+        {/* Center copy */}
         <div style={{ display: "flex", flexDirection: "column", gap: "20px", maxWidth: "960px" }}>
           <div
             style={{
-              fontSize: "62px",
-              fontWeight: 800,
-              lineHeight: 1.08,
-              letterSpacing: "-0.03em",
+              fontSize: "64px",
+              fontWeight: 700,
+              lineHeight: 1.06,
+              letterSpacing: "-0.035em",
             }}
           >
             Adversarial verification for AI coding agents.
           </div>
-          <div style={{ fontSize: "26px", color: "#a1a1aa", lineHeight: 1.4 }}>
+          <div style={{ fontSize: "26px", color: "#4b4b52", lineHeight: 1.4 }}>
             Locked contracts, old-vs-new worktree oracle, mutation gate, and token-budgeted JSON
             verdicts agents cannot game.
           </div>
         </div>
 
+        {/* Bottom bar */}
         <div
           style={{
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            borderTop: "1px solid #27272a",
+            borderTop: "2px solid #111113",
             paddingTop: "24px",
             fontSize: "20px",
-            color: "#d4d4d8",
+            fontFamily: "monospace",
           }}
         >
-          <span style={{ fontFamily: "monospace", color: "#fbbf24" }}>
-            $ npm install -D gauntlet-verify
+          <span>
+            <span style={{ color: "#d9381e" }}>$ </span>
+            npm install -D gauntlet-verify
           </span>
-          <span style={{ color: "#a1a1aa" }}>github.com/halloo-ai/gauntlet</span>
+          <span style={{ color: "#55555c" }}>github.com/halloo-ai/gauntlet</span>
         </div>
       </div>
     ),
