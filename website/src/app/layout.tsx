@@ -78,20 +78,19 @@ export default function RootLayout({
 }>) {
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "SoftwareSourceCode",
+    "@type": "SoftwareApplication",
     name: "Gauntlet",
     alternateName: "gauntlet-verify",
     description:
       "An open-source adversarial verification framework built for AI coding agents — locked contracts, diff-scoped old-vs-new git worktree oracle, line-scoped mutation gate, UI & visual probes, and token-budgeted JSON verdicts.",
     url: SITE_URL,
-    codeRepository: "https://github.com/halloo-ai/gauntlet",
-    programmingLanguage: ["TypeScript", "JavaScript"],
-    runtimePlatform: "Node.js",
+    downloadUrl: "https://github.com/halloo-ai/gauntlet",
+    sameAs: ["https://github.com/halloo-ai/gauntlet"],
     license: "https://opensource.org/licenses/MIT",
     applicationCategory: "DeveloperApplication",
     operatingSystem: "Cross-platform",
     keywords:
-      "AI coding agent verification, adversarial testing, mutation testing, contract testing, property-based testing, Vitest, TypeScript, LLM coding agents",
+      "Gauntlet, gauntlet-verify, AI coding agent verification, adversarial testing, mutation testing, contract testing, property-based testing, Vitest, TypeScript",
     offers: {
       "@type": "Offer",
       price: "0",
