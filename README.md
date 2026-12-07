@@ -2,7 +2,12 @@
 
 **An adversarial verification framework built for AI coding agents, not humans.**
 
+[![Website](https://img.shields.io/badge/Website-gauntlet--verify.vercel.app-f59e0b?style=flat-square)](https://gauntlet-verify.vercel.app)
+[![License: MIT](https://img.shields.io/badge/License-MIT-zinc?style=flat-square)](./LICENSE)
+
 An agent states what a change must do in a locked contract, Gauntlet attacks the change, and the agent gets back a small, machine-readable JSON verdict it cannot game.
+
+👉 **Website & interactive walkthrough:** [gauntlet-verify.vercel.app](https://gauntlet-verify.vercel.app)
 
 ---
 

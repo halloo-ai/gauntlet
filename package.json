@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "An adversarial verification framework built for AI coding agents — locked contracts, old-vs-new worktree oracle, line-scoped mutation gate, UI & visual probes, and token-budgeted JSON verdicts.",
   "license": "MIT",
+  "homepage": "https://gauntlet-verify.vercel.app",
   "type": "module",
   "repository": {
     "type": "git",
