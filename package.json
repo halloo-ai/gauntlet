@@ -21,7 +21,7 @@
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "https://github.com/halloo-ai/gauntlet.git"
+    "url": "git+https://github.com/halloo-ai/gauntlet.git"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -32,7 +32,7 @@
     }
   },
   "bin": {
-    "gauntlet": "./dist/cli.js"
+    "gauntlet": "dist/cli.js"
   },
   "files": [
     "dist",
