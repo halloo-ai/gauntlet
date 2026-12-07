@@ -22,7 +22,7 @@ import { CopyCommand } from "@/components/CopyCommand"
 import { Navbar } from "@/components/Navbar"
 import { WalkthroughTabs } from "@/components/WalkthroughTabs"
 
-const REPO_URL = "https://github.com/kk261297/gauntlet"
+const REPO_URL = "https://github.com/halloo-ai/gauntlet"
 const ISSUES_URL = `${REPO_URL}/issues`
 const CONTRIBUTING_URL = `${REPO_URL}/blob/main/CONTRIBUTING.md`
 const LICENSE_URL = `${REPO_URL}/blob/main/LICENSE`
@@ -30,7 +30,7 @@ const SKILL_URL = `${REPO_URL}/blob/main/skills/gauntlet-contract/SKILL.md`
 
 async function getGitHubStars(): Promise<number | null> {
   try {
-    const res = await fetch("https://api.github.com/repos/kk261297/gauntlet", {
+    const res = await fetch("https://api.github.com/repos/halloo-ai/gauntlet", {
       headers: {
         Accept: "application/vnd.github+json",
       },
@@ -475,7 +475,7 @@ export default async function HomePage() {
                     className="inline-flex items-center justify-center gap-2 rounded-lg bg-amber-400 px-6 py-3 text-sm font-semibold text-zinc-950 transition-colors hover:bg-amber-300"
                   >
                     <Star className="h-4 w-4 fill-zinc-950" aria-hidden="true" />
-                    <span>Star kk261297/gauntlet</span>
+                    <span>Star halloo-ai/gauntlet</span>
                     {stars !== null && (
                       <span className="rounded bg-zinc-950/15 px-1.5 py-0.5 font-mono text-xs">
                         {stars.toLocaleString()}

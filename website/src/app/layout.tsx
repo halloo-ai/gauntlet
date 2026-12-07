@@ -42,8 +42,8 @@ export const metadata: Metadata = {
     "fast-check",
     "Stryker",
   ],
-  authors: [{ name: "Gauntlet Contributors", url: "https://github.com/kk261297/gauntlet" }],
-  creator: "kk261297",
+  authors: [{ name: "Gauntlet Contributors", url: "https://github.com/halloo-ai/gauntlet" }],
+  creator: "halloo-ai",
   alternates: {
     canonical: "/",
   },

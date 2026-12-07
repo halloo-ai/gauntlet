@@ -6,7 +6,7 @@
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "https://github.com/kk261297/gauntlet.git"
+    "url": "https://github.com/halloo-ai/gauntlet.git"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

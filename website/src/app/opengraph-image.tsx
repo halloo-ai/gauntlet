@@ -94,7 +94,7 @@ export default function OpenGraphImage() {
           <span style={{ fontFamily: "monospace", color: "#fbbf24" }}>
             $ npm install -D gauntlet-verify
           </span>
-          <span style={{ color: "#a1a1aa" }}>github.com/kk261297/gauntlet</span>
+          <span style={{ color: "#a1a1aa" }}>github.com/halloo-ai/gauntlet</span>
         </div>
       </div>
     ),
