@@ -105,7 +105,7 @@ const TIERS = [
   {
     name: "fast",
     latency: "1–3s",
-    topBorder: "border-t-[#111113]",
+    topBorder: "border-t-[#e4e4e7]",
     command: "npx gauntlet verify --diff HEAD --tier fast",
     summary: "Default inner loop on every agent edit.",
     bullets: [
@@ -118,7 +118,7 @@ const TIERS = [
   {
     name: "deep",
     latency: "15–45s",
-    topBorder: "border-t-[#d9381e]",
+    topBorder: "border-t-[#e5482e]",
     command: "npx gauntlet verify --diff HEAD --tier deep",
     summary: "Pre-merge and pull request verification.",
     bullets: [
@@ -131,7 +131,7 @@ const TIERS = [
   {
     name: "visual",
     latency: "5–20s",
-    topBorder: "border-t-[#55555c]",
+    topBorder: "border-t-[#52545c]",
     command: "npx gauntlet verify --tier visual --url http://localhost:3000",
     summary: "Real browser checks for UI changes.",
     bullets: [
@@ -147,25 +147,25 @@ export default async function HomePage() {
   const stars = await getGitHubStars()
 
   return (
-    <div className="min-h-screen bg-[#faf9f6] text-[#111113]">
+    <div className="min-h-screen bg-[#0b0c0e] text-[#f3f4f6]">
       <Navbar repoUrl={REPO_URL} stars={stars} />
 
       <main>
         {/* Asymmetric Hero */}
-        <section className="border-b border-[#e4e2da]">
+        <section className="border-b border-[#1f2228]">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
             <div className="grid items-start gap-12 lg:grid-cols-12 lg:gap-10">
               {/* Left Column */}
               <div className="lg:col-span-7">
-                <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#6b6b73]">
+                <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#787a82]">
                   gauntlet-verify · v0.1.0 · MIT License
                 </p>
 
-                <h1 className="mt-5 text-4xl font-semibold tracking-[-0.035em] text-[#111113] sm:text-5xl lg:text-[56px] lg:leading-[1.06]">
+                <h1 className="mt-5 text-4xl font-semibold tracking-[-0.035em] text-[#f3f4f6] sm:text-5xl lg:text-[56px] lg:leading-[1.06]">
                   Adversarial verification for AI coding agents.
                 </h1>
 
-                <p className="mt-6 max-w-xl text-base leading-relaxed text-[#4b4b52] sm:text-lg">
+                <p className="mt-6 max-w-xl text-base leading-relaxed text-[#9ca3af] sm:text-lg">
                   An agent locks what a change must do in a contract. Gauntlet attacks the diff —
                   with adversarial inputs, an old-vs-new worktree oracle, and a mutation gate — and
                   returns a compact JSON verdict it cannot game.
@@ -178,7 +178,7 @@ export default async function HomePage() {
                 <div className="mt-6 flex flex-wrap items-center gap-3">
                   <a
                     href="#walkthrough"
-                    className="inline-flex items-center gap-2 rounded-md bg-[#111113] px-4 py-2.5 text-sm font-medium text-[#faf9f6] transition-colors hover:bg-[#27272a]"
+                    className="inline-flex items-center gap-2 rounded-md bg-[#f3f4f6] px-4 py-2.5 text-sm font-medium text-[#0b0c0e] transition-colors hover:bg-white"
                   >
                     <span>Read the walkthrough</span>
                   </a>
@@ -186,12 +186,12 @@ export default async function HomePage() {
                     href={REPO_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 rounded-md border border-[#d6d3c8] bg-white px-4 py-2.5 text-sm font-medium text-[#111113] transition-colors hover:border-[#111113]"
+                    className="inline-flex items-center gap-2 rounded-md border border-[#272a32] bg-[#14161a] px-4 py-2.5 text-sm font-medium text-[#f3f4f6] transition-colors hover:border-[#4b4e57] hover:bg-[#1a1d23]"
                   >
-                    <Star className="h-4 w-4 text-[#d9381e]" aria-hidden="true" />
+                    <Star className="h-4 w-4 text-[#e5482e]" aria-hidden="true" />
                     <span>Star on GitHub</span>
                     {stars !== null && (
-                      <span className="font-mono text-xs text-[#6b6b73]">
+                      <span className="font-mono text-xs text-[#9ca3af]">
                         {stars.toLocaleString()}
                       </span>
                     )}
@@ -200,7 +200,7 @@ export default async function HomePage() {
                     href={SKILL_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-2 py-2.5 font-mono text-xs text-[#55555c] underline decoration-[#d6d3c8] underline-offset-4 transition-colors hover:text-[#111113] hover:decoration-[#111113]"
+                    className="inline-flex items-center gap-1 px-2 py-2.5 font-mono text-xs text-[#9ca3af] underline decoration-[#2f3238] underline-offset-4 transition-colors hover:text-[#f3f4f6] hover:decoration-[#787a82]"
                   >
                     <span>Blind Contract Skill</span>
                     <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -210,8 +210,8 @@ export default async function HomePage() {
 
               {/* Right Column: Live Terminal Verdict */}
               <div className="lg:col-span-5">
-                <div className="overflow-hidden rounded-lg border border-[#24262b] bg-[#111214] text-[#e4e4e7] shadow-[0_16px_40px_-20px_rgba(17,17,19,0.45)]">
-                  <div className="flex items-center justify-between border-b border-[#24262b] bg-[#18191c] px-4 py-2.5 font-mono text-[11px] text-[#8e9199]">
+                <div className="overflow-hidden rounded-lg border border-[#24262b] bg-[#111214] text-[#e4e4e7]">
+                  <div className="flex items-center justify-between border-b border-[#24262b] bg-[#16181c] px-4 py-2.5 font-mono text-[11px] text-[#8e9199]">
                     <span>gauntlet verify --diff HEAD --tier fast</span>
                     <span className="text-[#fb7185]">FAIL · 1412ms</span>
                   </div>
@@ -220,7 +220,7 @@ export default async function HomePage() {
                       <span className="text-[#ff8a65]">$</span> npx gauntlet verify --diff HEAD
                       --budget 2000tok
                     </div>
-                    <div className="space-y-1 border-l-2 border-[#d9381e] pl-3 text-[11.5px]">
+                    <div className="space-y-1 border-l-2 border-[#e5482e] pl-3 text-[11.5px]">
                       <div>
                         <span className="text-[#93c5fd]">&quot;status&quot;</span>:{" "}
                         <span className="font-semibold text-[#fb7185]">&quot;FAIL&quot;</span>,
@@ -271,17 +271,17 @@ export default async function HomePage() {
         </section>
 
         {/* Why Gauntlet — Editorial Ledger */}
-        <section id="why" className="border-b border-[#e4e2da] py-16 sm:py-24">
+        <section id="why" className="border-b border-[#1f2228] py-16 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="grid gap-10 lg:grid-cols-12">
               <div className="lg:col-span-4">
-                <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#d9381e]">
+                <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#e5482e]">
                   01 / Why Gauntlet
                 </p>
-                <h2 className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-[#111113] sm:text-3xl">
+                <h2 className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-[#f3f4f6] sm:text-3xl">
                   Built for agents, not human test suites.
                 </h2>
-                <p className="mt-3 text-sm leading-relaxed text-[#55555c]">
+                <p className="mt-3 text-sm leading-relaxed text-[#9ca3af]">
                   Jest, Vitest, and pytest were designed for humans who write tests once and
                   maintain them for years. When AI coding agents run them instead, five failures
                   follow.
@@ -289,19 +289,19 @@ export default async function HomePage() {
               </div>
 
               <div className="lg:col-span-8">
-                <ol className="divide-y divide-[#e4e2da] border-y border-[#e4e2da]">
+                <ol className="divide-y divide-[#1f2228] border-y border-[#1f2228]">
                   {FAILURES.map((item) => (
                     <li
                       key={item.num}
                       className="grid gap-2 py-5 sm:grid-cols-12 sm:gap-6"
                     >
-                      <span className="font-mono text-xs font-medium text-[#d9381e] sm:col-span-1 sm:pt-0.5">
+                      <span className="font-mono text-xs font-medium text-[#e5482e] sm:col-span-1 sm:pt-0.5">
                         {item.num}
                       </span>
-                      <h3 className="text-[15px] font-semibold text-[#111113] sm:col-span-4">
+                      <h3 className="text-[15px] font-semibold text-[#f3f4f6] sm:col-span-4">
                         {item.title}
                       </h3>
-                      <p className="text-sm leading-relaxed text-[#55555c] sm:col-span-7">
+                      <p className="text-sm leading-relaxed text-[#9ca3af] sm:col-span-7">
                         {item.body}
                       </p>
                     </li>
@@ -313,16 +313,16 @@ export default async function HomePage() {
         </section>
 
         {/* Interactive Walkthrough */}
-        <section id="walkthrough" className="border-b border-[#e4e2da] py-16 sm:py-24">
+        <section id="walkthrough" className="border-b border-[#1f2228] py-16 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="mb-10 max-w-2xl">
-              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#d9381e]">
+              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#e5482e]">
                 02 / Walkthrough
               </p>
-              <h2 className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-[#111113] sm:text-3xl">
+              <h2 className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-[#f3f4f6] sm:text-3xl">
                 Lock the contract. Attack the diff.
               </h2>
-              <p className="mt-3 text-sm leading-relaxed text-[#55555c] sm:text-base">
+              <p className="mt-3 text-sm leading-relaxed text-[#9ca3af] sm:text-base">
                 Declare invariants in TypeScript, lock the SHA-256 hash before editing, and get a
                 token-budgeted verdict with minimal shrunk counterexamples.
               </p>
@@ -333,34 +333,34 @@ export default async function HomePage() {
         </section>
 
         {/* 7 Core Principles — Specification Table */}
-        <section id="principles" className="border-b border-[#e4e2da] py-16 sm:py-24">
+        <section id="principles" className="border-b border-[#1f2228] py-16 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="mb-10 max-w-2xl">
-              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#d9381e]">
+              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#e5482e]">
                 03 / Core Principles
               </p>
-              <h2 className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-[#111113] sm:text-3xl">
+              <h2 className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-[#f3f4f6] sm:text-3xl">
                 How Gauntlet closes the loopholes.
               </h2>
             </div>
 
-            <div className="overflow-x-auto border-y border-[#e4e2da]">
+            <div className="overflow-x-auto border-y border-[#1f2228]">
               <table className="w-full border-collapse text-left">
                 <thead>
-                  <tr className="border-b border-[#e4e2da] font-mono text-[11px] uppercase tracking-wider text-[#6b6b73]">
+                  <tr className="border-b border-[#1f2228] font-mono text-[11px] uppercase tracking-wider text-[#787a82]">
                     <th className="py-3 pr-6 font-medium">Principle</th>
                     <th className="py-3 pr-6 font-medium">What it means in practice</th>
                     <th className="py-3 font-medium">Failure it fixes</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#eceae3] text-sm">
+                <tbody className="divide-y divide-[#1a1d22] text-sm">
                   {PRINCIPLES.map((p) => (
                     <tr key={p.title} className="align-top">
-                      <td className="whitespace-nowrap py-4 pr-6 font-semibold text-[#111113]">
+                      <td className="whitespace-nowrap py-4 pr-6 font-semibold text-[#f3f4f6]">
                         {p.title}
                       </td>
-                      <td className="py-4 pr-6 leading-relaxed text-[#4b4b52]">{p.practice}</td>
-                      <td className="whitespace-nowrap py-4 font-mono text-xs text-[#6b6b73]">
+                      <td className="py-4 pr-6 leading-relaxed text-[#9ca3af]">{p.practice}</td>
+                      <td className="whitespace-nowrap py-4 font-mono text-xs text-[#787a82]">
                         {p.fixes}
                       </td>
                     </tr>
@@ -372,13 +372,13 @@ export default async function HomePage() {
         </section>
 
         {/* 3 Verification Tiers — Architectural Columns */}
-        <section id="tiers" className="border-b border-[#e4e2da] py-16 sm:py-24">
+        <section id="tiers" className="border-b border-[#1f2228] py-16 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="mb-10 max-w-2xl">
-              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#d9381e]">
+              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#e5482e]">
                 04 / Verification Tiers
               </p>
-              <h2 className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-[#111113] sm:text-3xl">
+              <h2 className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-[#f3f4f6] sm:text-3xl">
                 Seconds in the edit loop. Proof before merge.
               </h2>
             </div>
@@ -387,22 +387,22 @@ export default async function HomePage() {
               {TIERS.map((tier) => (
                 <div
                   key={tier.name}
-                  className={`flex flex-col justify-between border-t-2 ${tier.topBorder} bg-white p-6 ring-1 ring-[#e4e2da]`}
+                  className={`flex flex-col justify-between border-t-2 ${tier.topBorder} bg-[#111316] p-6 ring-1 ring-[#1f2228]`}
                 >
                   <div>
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-mono text-sm font-semibold text-[#111113]">
+                      <span className="font-mono text-sm font-semibold text-[#f3f4f6]">
                         --tier {tier.name}
                       </span>
-                      <span className="font-mono text-xs text-[#6b6b73]">{tier.latency}</span>
+                      <span className="font-mono text-xs text-[#787a82]">{tier.latency}</span>
                     </div>
 
-                    <p className="mt-2 text-sm text-[#55555c]">{tier.summary}</p>
+                    <p className="mt-2 text-sm text-[#9ca3af]">{tier.summary}</p>
 
-                    <ul className="mt-5 space-y-2 border-t border-[#eceae3] pt-4 text-[13.5px] leading-relaxed text-[#3f3f46]">
+                    <ul className="mt-5 space-y-2 border-t border-[#1f2228] pt-4 text-[13.5px] leading-relaxed text-[#d4d4d8]">
                       {tier.bullets.map((b) => (
                         <li key={b} className="flex items-start gap-2.5">
-                          <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-[#d9381e]" />
+                          <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-[#e5482e]" />
                           <span>{b}</span>
                         </li>
                       ))}
@@ -419,16 +419,16 @@ export default async function HomePage() {
         </section>
 
         {/* Harness Integration, Deployment & Day-to-Day Usage */}
-        <section id="integrate" className="border-b border-[#e4e2da] py-16 sm:py-24">
+        <section id="integrate" className="border-b border-[#1f2228] py-16 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="mb-10 max-w-2xl">
-              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#d9381e]">
+              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#e5482e]">
                 05 / Harness &amp; Deployment
               </p>
-              <h2 className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-[#111113] sm:text-3xl">
+              <h2 className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-[#f3f4f6] sm:text-3xl">
                 Wire into your agent harness, deploy to CI, and ship.
               </h2>
-              <p className="mt-3 text-sm leading-relaxed text-[#55555c] sm:text-base">
+              <p className="mt-3 text-sm leading-relaxed text-[#9ca3af] sm:text-base">
                 Drop Gauntlet into Claude Code, Cursor, Antigravity, or your own custom agent loop,
                 enforce locked hashes in GitHub Actions, and keep day-to-day verification fast.
               </p>
@@ -439,16 +439,16 @@ export default async function HomePage() {
         </section>
 
         {/* CLI, UI Contracts & CI */}
-        <section id="cli" className="border-b border-[#e4e2da] py-16 sm:py-24">
+        <section id="cli" className="border-b border-[#1f2228] py-16 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="mb-10 max-w-2xl">
-              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#d9381e]">
+              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#e5482e]">
                 06 / Reference
               </p>
-              <h2 className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-[#111113] sm:text-3xl">
+              <h2 className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-[#f3f4f6] sm:text-3xl">
                 CLI, UI contracts, and GitHub CI.
               </h2>
-              <p className="mt-3 text-sm leading-relaxed text-[#55555c] sm:text-base">
+              <p className="mt-3 text-sm leading-relaxed text-[#9ca3af] sm:text-base">
                 Works alongside Claude Code, Antigravity, Cursor, Codex, and GitHub Actions so
                 contracts stay locked outside the coding agent&apos;s control.
               </p>
@@ -461,20 +461,20 @@ export default async function HomePage() {
         {/* Grounded Open-Source & Star CTA */}
         <section className="py-16 sm:py-20">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-col justify-between gap-8 border border-[#d6d3c8] bg-white p-8 sm:p-10 lg:flex-row lg:items-center">
+            <div className="flex flex-col justify-between gap-8 border border-[#24262b] bg-[#111316] p-8 sm:p-10 lg:flex-row lg:items-center">
               <div className="max-w-xl">
                 <div className="flex items-center gap-3">
                   <GauntletLogo className="h-8 w-8" />
-                  <span className="font-mono text-xs uppercase tracking-[0.14em] text-[#6b6b73]">
+                  <span className="font-mono text-xs uppercase tracking-[0.14em] text-[#787a82]">
                     Open Source · MIT
                   </span>
                 </div>
-                <h2 className="mt-4 text-2xl font-semibold tracking-[-0.02em] text-[#111113]">
+                <h2 className="mt-4 text-2xl font-semibold tracking-[-0.02em] text-[#f3f4f6]">
                   Try Gauntlet on your next agent PR.
                 </h2>
-                <p className="mt-2 text-sm leading-relaxed text-[#55555c]">
+                <p className="mt-2 text-sm leading-relaxed text-[#9ca3af]">
                   If Gauntlet catches a regression your agent&apos;s tests missed, consider starring{" "}
-                  <span className="font-mono text-[#111113]">halloo-ai/gauntlet</span> on GitHub so
+                  <span className="font-mono text-[#f3f4f6]">halloo-ai/gauntlet</span> on GitHub so
                   more engineers can find it. Issues, contract examples, and PRs are welcome.
                 </p>
               </div>
@@ -484,12 +484,12 @@ export default async function HomePage() {
                   href={REPO_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-md bg-[#111113] px-5 py-2.5 text-sm font-medium text-[#faf9f6] transition-colors hover:bg-[#27272a]"
+                  className="inline-flex items-center gap-2 rounded-md bg-[#f3f4f6] px-5 py-2.5 text-sm font-medium text-[#0b0c0e] transition-colors hover:bg-white"
                 >
-                  <Star className="h-4 w-4 text-[#ff6b4a]" aria-hidden="true" />
+                  <Star className="h-4 w-4 text-[#e5482e]" aria-hidden="true" />
                   <span>Star halloo-ai/gauntlet</span>
                   {stars !== null && (
-                    <span className="border-l border-white/20 pl-2 font-mono text-xs text-zinc-300">
+                    <span className="border-l border-[#0b0c0e]/20 pl-2 font-mono text-xs text-[#3f3f46]">
                       {stars.toLocaleString()}
                     </span>
                   )}
@@ -498,7 +498,7 @@ export default async function HomePage() {
                   href={CONTRIBUTING_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#d6d3c8] bg-[#faf9f6] px-4 py-2.5 text-sm font-medium text-[#111113] transition-colors hover:border-[#111113]"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#272a32] bg-[#181b20] px-4 py-2.5 text-sm font-medium text-[#f3f4f6] transition-colors hover:border-[#4b4e57] hover:bg-[#1f2228]"
                 >
                   <span>Contribute</span>
                   <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -509,11 +509,11 @@ export default async function HomePage() {
         </section>
       </main>
 
-      <footer className="border-t border-[#e4e2da] py-8">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-[#6b6b73] sm:flex-row sm:px-6 lg:px-8">
+      <footer className="border-t border-[#1f2228] py-8">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-[#787a82] sm:flex-row sm:px-6 lg:px-8">
           <div className="flex items-center gap-2.5 font-mono">
             <GauntletLogo className="h-5 w-5" />
-            <span className="text-[#111113]">gauntlet-verify</span>
+            <span className="text-[#f3f4f6]">gauntlet-verify</span>
             <span>·</span>
             <span>MIT License</span>
           </div>
@@ -522,7 +522,7 @@ export default async function HomePage() {
               href={REPO_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="transition-colors hover:text-[#111113]"
+              className="transition-colors hover:text-[#f3f4f6]"
             >
               GitHub
             </a>
@@ -530,7 +530,7 @@ export default async function HomePage() {
               href={ISSUES_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="transition-colors hover:text-[#111113]"
+              className="transition-colors hover:text-[#f3f4f6]"
             >
               Issues
             </a>
@@ -538,7 +538,7 @@ export default async function HomePage() {
               href={CONTRIBUTING_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="transition-colors hover:text-[#111113]"
+              className="transition-colors hover:text-[#f3f4f6]"
             >
               Contributing
             </a>
@@ -546,13 +546,13 @@ export default async function HomePage() {
               href={SKILL_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="transition-colors hover:text-[#111113]"
+              className="transition-colors hover:text-[#f3f4f6]"
             >
               Blind Contract Skill
             </a>
             <a
               href="/llms.txt"
-              className="font-mono transition-colors hover:text-[#111113]"
+              className="font-mono transition-colors hover:text-[#f3f4f6]"
             >
               llms.txt
             </a>
@@ -560,7 +560,7 @@ export default async function HomePage() {
               href={LICENSE_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="transition-colors hover:text-[#111113]"
+              className="transition-colors hover:text-[#f3f4f6]"
             >
               License
             </a>

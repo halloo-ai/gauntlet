@@ -7,12 +7,12 @@
 
 html {
   scroll-behavior: smooth;
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 body {
-  background-color: #faf9f6;
-  color: #111113;
+  background-color: #0b0c0e;
+  color: #f3f4f6;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

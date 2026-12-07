@@ -220,36 +220,36 @@ export function WalkthroughTabs() {
       {/* Verdict Classification Table */}
       <div>
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-sm font-semibold tracking-tight text-[#111113]">
+          <h3 className="text-sm font-semibold tracking-tight text-[#f3f4f6]">
             Fixed verdicts, fixed agent moves
           </h3>
-          <span className="font-mono text-xs text-[#6b6b73]">
+          <span className="font-mono text-xs text-[#787a82]">
             No ambiguous prose for an LLM to rationalize
           </span>
         </div>
 
-        <div className="overflow-x-auto border-y border-[#e4e2da]">
+        <div className="overflow-x-auto border-y border-[#1f2228]">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-[#e4e2da] font-mono text-[11px] uppercase tracking-wider text-[#6b6b73]">
+              <tr className="border-b border-[#1f2228] font-mono text-[11px] uppercase tracking-wider text-[#787a82]">
                 <th className="py-3 pr-6 font-medium">Verdict</th>
                 <th className="py-3 pr-6 font-medium">Meaning</th>
                 <th className="py-3 font-medium">Agent&apos;s Next Move</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#eceae3]">
+            <tbody className="divide-y divide-[#1a1d22]">
               {VERDICTS.map((v) => (
                 <tr key={v.code} className="align-top">
-                  <td className="whitespace-nowrap py-3.5 pr-6 font-mono text-xs font-semibold text-[#111113]">
+                  <td className="whitespace-nowrap py-3.5 pr-6 font-mono text-xs font-semibold text-[#f3f4f6]">
                     <span className="inline-flex items-center gap-2">
                       <span className={`h-2 w-2 rounded-full ${v.dot}`} aria-hidden="true" />
                       {v.code}
                     </span>
                   </td>
-                  <td className="py-3.5 pr-6 text-[13.5px] leading-relaxed text-[#4b4b52]">
+                  <td className="py-3.5 pr-6 text-[13.5px] leading-relaxed text-[#9ca3af]">
                     {v.meaning}
                   </td>
-                  <td className="py-3.5 text-[13.5px] font-medium text-[#111113]">{v.move}</td>
+                  <td className="py-3.5 text-[13.5px] font-medium text-[#e4e4e7]">{v.move}</td>
                 </tr>
               ))}
             </tbody>

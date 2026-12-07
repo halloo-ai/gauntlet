@@ -161,14 +161,14 @@ export function HarnessGuide() {
   return (
     <div className="space-y-10">
       {/* 4-Step Operational Flow Strip */}
-      <ol className="grid gap-6 border-y border-[#e4e2da] py-6 sm:grid-cols-2 lg:grid-cols-4">
+      <ol className="grid gap-6 border-y border-[#1f2228] py-6 sm:grid-cols-2 lg:grid-cols-4">
         {FLOW_STEPS.map((step) => (
           <li key={step.num} className="space-y-1.5">
             <div className="flex items-baseline gap-2">
-              <span className="font-mono text-xs font-semibold text-[#d9381e]">{step.num}</span>
-              <h3 className="text-sm font-semibold text-[#111113]">{step.title}</h3>
+              <span className="font-mono text-xs font-semibold text-[#e5482e]">{step.num}</span>
+              <h3 className="text-sm font-semibold text-[#f3f4f6]">{step.title}</h3>
             </div>
-            <p className="text-[13px] leading-relaxed text-[#55555c]">{step.body}</p>
+            <p className="text-[13px] leading-relaxed text-[#9ca3af]">{step.body}</p>
           </li>
         ))}
       </ol>

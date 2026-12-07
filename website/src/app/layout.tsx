@@ -100,7 +100,7 @@ export default function RootLayout({
   }
 
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable} dark`}>
       <head>
         <link
           rel="alternate"
@@ -119,7 +119,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </head>
-      <body className="min-h-screen bg-[#faf9f6] text-[#111113] antialiased selection:bg-[#d9381e]/15 selection:text-[#111113]">
+      <body className="min-h-screen bg-[#0b0c0e] text-[#f3f4f6] antialiased selection:bg-[#e5482e]/25 selection:text-white">
         {children}
       </body>
     </html>
