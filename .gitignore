@@ -5,3 +5,7 @@ dist
 .gauntlet/screenshots
 .DS_Store
 *.tsbuildinfo
+.vercel
+website/.next
+website/out
+website/next-env.d.ts
