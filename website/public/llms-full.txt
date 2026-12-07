@@ -183,3 +183,28 @@ jobs:
       - run: npm ci
       - run: npx gauntlet verify --ci --diff origin/${{ github.base_ref }} --tier fast --budget 2000tok
 ```
+
+---
+
+## Using Gauntlet in Your Own Agent Harness
+
+### 1. Claude Code, Cursor, Antigravity, or Codex
+Copy the Blind Contract Skill into your agent's skills folder:
+```bash
+mkdir -p .claude/skills/gauntlet-contract
+cp node_modules/gauntlet-verify/skills/gauntlet-contract/SKILL.md .claude/skills/gauntlet-contract/SKILL.md
+```
+Add to `CLAUDE.md` or `AGENTS.md`:
+- Never edit `contracts/` or `.gauntlet/locks/` during implementation.
+- Run `npx gauntlet verify --diff HEAD --tier fast --budget 2000tok` after edits.
+- Branch on verdict: `IMPL_BUG` -> fix code & rerun; `TEST_BUG` -> ignore; `CONTRACT_AMBIGUOUS` or `GOALPOST_MOVED` -> stop and ask the human.
+- Run `--tier deep` before opening a PR.
+
+### 2. Custom Agent Harness (Programmatic Loop)
+Spawn `npx gauntlet verify --diff HEAD --tier fast --budget 2000tok` as a tool call, parse stdout as JSON, escalate to a human if `goalpost_moved` is true or any failure has `verdict === "CONTRACT_AMBIGUOUS"`, otherwise feed the compact JSON verdict back to the agent's next turn.
+
+### 3. Deploying in Team Repos & CI
+1. Add `gauntlet.config.json` with `blockedHosts` and `secretEnvKeys` to sandbox agent runs.
+2. Commit `.gauntlet/locks/` and `.github/ISSUE_TEMPLATE/bug-with-contract.yml`.
+3. Enforce `npx gauntlet verify --ci --diff origin/${{ github.base_ref }} --tier fast --budget 2000tok` in GitHub Actions with `fetch-depth: 0`.
+4. Promote shrunk counterexamples with `npx gauntlet promote <failure-id> --out tests/gauntlet/<name>.test.ts`.

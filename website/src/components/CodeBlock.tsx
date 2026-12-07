@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 
-type Lang = "ts" | "bash" | "json" | "yaml"
+type Lang = "ts" | "bash" | "json" | "yaml" | "md"
 
 interface CodeBlockProps {
   code: string
@@ -8,6 +8,42 @@ interface CodeBlockProps {
 }
 
 function tokenizeLine(line: string, lang: Lang): ReactNode[] {
+  if (lang === "md") {
+    const trimmed = line.trimStart()
+    if (trimmed.startsWith("#")) {
+      return [
+        <span key="h" className="font-semibold text-[#ff8a65]">
+          {line}
+        </span>,
+      ]
+    }
+    const parts = line.split(/(`[^`]+`|\b(?:IMPL_BUG|TEST_BUG|CONTRACT_AMBIGUOUS|GOALPOST_MOVED)\b)/g)
+    return parts.map((part, i) => {
+      if (part.startsWith("`") && part.endsWith("`")) {
+        return (
+          <span key={i} className="text-[#a7f3d0]">
+            {part}
+          </span>
+        )
+      }
+      if (part === "IMPL_BUG" || part === "GOALPOST_MOVED") {
+        return (
+          <span key={i} className="font-semibold text-[#fb7185]">
+            {part}
+          </span>
+        )
+      }
+      if (part === "CONTRACT_AMBIGUOUS" || part === "TEST_BUG") {
+        return (
+          <span key={i} className="font-semibold text-[#fcd34d]">
+            {part}
+          </span>
+        )
+      }
+      return <span key={i}>{part}</span>
+    })
+  }
+
   if (lang === "bash") {
     const trimmed = line.trimStart()
     if (trimmed.startsWith("#")) {

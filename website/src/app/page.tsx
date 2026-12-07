@@ -2,6 +2,7 @@ import { ArrowUpRight, Star } from "lucide-react"
 import { CliTabs } from "@/components/CliTabs"
 import { CopyCommand } from "@/components/CopyCommand"
 import { GauntletLogo } from "@/components/GauntletLogo"
+import { HarnessGuide } from "@/components/HarnessGuide"
 import { Navbar } from "@/components/Navbar"
 import { WalkthroughTabs } from "@/components/WalkthroughTabs"
 
@@ -417,12 +418,32 @@ export default async function HomePage() {
           </div>
         </section>
 
+        {/* Harness Integration, Deployment & Day-to-Day Usage */}
+        <section id="integrate" className="border-b border-[#e4e2da] py-16 sm:py-24">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+            <div className="mb-10 max-w-2xl">
+              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#d9381e]">
+                05 / Harness &amp; Deployment
+              </p>
+              <h2 className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-[#111113] sm:text-3xl">
+                Wire into your agent harness, deploy to CI, and ship.
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-[#55555c] sm:text-base">
+                Drop Gauntlet into Claude Code, Cursor, Antigravity, or your own custom agent loop,
+                enforce locked hashes in GitHub Actions, and keep day-to-day verification fast.
+              </p>
+            </div>
+
+            <HarnessGuide />
+          </div>
+        </section>
+
         {/* CLI, UI Contracts & CI */}
         <section id="cli" className="border-b border-[#e4e2da] py-16 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="mb-10 max-w-2xl">
               <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#d9381e]">
-                05 / Reference
+                06 / Reference
               </p>
               <h2 className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-[#111113] sm:text-3xl">
                 CLI, UI contracts, and GitHub CI.

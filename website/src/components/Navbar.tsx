@@ -11,6 +11,7 @@ const navLinks = [
   { href: "#walkthrough", label: "Walkthrough" },
   { href: "#principles", label: "Principles" },
   { href: "#tiers", label: "Tiers" },
+  { href: "#integrate", label: "Harness & Deploy" },
   { href: "#cli", label: "Reference" },
 ]
 
