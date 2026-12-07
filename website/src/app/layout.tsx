@@ -76,8 +76,49 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    name: "Gauntlet",
+    alternateName: "gauntlet-verify",
+    description:
+      "An open-source adversarial verification framework built for AI coding agents — locked contracts, diff-scoped old-vs-new git worktree oracle, line-scoped mutation gate, UI & visual probes, and token-budgeted JSON verdicts.",
+    url: SITE_URL,
+    codeRepository: "https://github.com/halloo-ai/gauntlet",
+    programmingLanguage: ["TypeScript", "JavaScript"],
+    runtimePlatform: "Node.js",
+    license: "https://opensource.org/licenses/MIT",
+    applicationCategory: "DeveloperApplication",
+    operatingSystem: "Cross-platform",
+    keywords:
+      "AI coding agent verification, adversarial testing, mutation testing, contract testing, property-based testing, Vitest, TypeScript, LLM coding agents",
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "USD",
+    },
+  }
+
   return (
     <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
+      <head>
+        <link
+          rel="alternate"
+          type="text/markdown"
+          href="/llms.txt"
+          title="Gauntlet LLM-friendly summary"
+        />
+        <link
+          rel="alternate"
+          type="text/markdown"
+          href="/llms-full.txt"
+          title="Gauntlet complete documentation for AI agents"
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
+      </head>
       <body className="min-h-screen bg-[#faf9f6] text-[#111113] antialiased selection:bg-[#d9381e]/15 selection:text-[#111113]">
         {children}
       </body>

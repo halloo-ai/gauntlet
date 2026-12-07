@@ -1,0 +1,185 @@
+# Gauntlet (`gauntlet-verify`) — Complete Documentation for AI Agents & LLMs
+
+> An adversarial verification framework built for AI coding agents, not humans.
+> An agent states what a change must do in a locked contract, Gauntlet attacks the change, and the agent gets back a small, machine-readable JSON verdict it cannot game.
+
+- Canonical Website: https://gauntlet-verify.vercel.app
+- GitHub Repository: https://github.com/halloo-ai/gauntlet
+- npm Package: `gauntlet-verify`
+- License: MIT
+- Blind Contract Skill: https://github.com/halloo-ai/gauntlet/blob/main/skills/gauntlet-contract/SKILL.md
+- GitHub Issue Template: https://github.com/halloo-ai/gauntlet/blob/main/.github/ISSUE_TEMPLATE/bug-with-contract.yml
+
+---
+
+## Why Gauntlet?
+
+Jest, Vitest, and pytest were designed for humans who write tests once and maintain them for years. When AI coding agents use them, five failures follow:
+
+1. **The agent grades its own homework.** The same model writes the code and the test, encoding the same misunderstanding into both.
+2. **Happy-path tests that mirror the implementation.** Agents write `expect(add(2, 2)).toBe(4)` because it is cheap. Nothing checks whether the test would fail if the code were broken.
+3. **Moving the goalposts.** When a test fails, the easiest fix for an agent is to weaken the assertion. Traditional test runners cannot tell a real fix from a watered-down test.
+4. **Output built for eyes, not context windows.** A 400-line ANSI stack trace burns tokens and buries the one fact the agent needs: which input broke which rule.
+5. **Test debt.** Agents generate hundreds of brittle tests pinning today's implementation. Every refactor breaks them, and the next agent "fixes" them by deleting assertions.
+
+---
+
+## Core Principles
+
+1. **Contract before code:** A short contract (invariants, forbidden behavior, declared diffs vs base commit) is SHA-256 hashed and locked before the run. Fixes grading own homework and moving goalposts.
+2. **Diff-scoped:** Reads `git diff`, maps hunks via the TypeScript compiler API to changed exports and direct callers, and runs only that surface. Fixes slow full-suite runs and irrelevant noise.
+3. **Tests proven to bite:** Every check is tested against line-scoped mutants of the changed code; weak contracts fail the mutation gate. Fixes happy-path tests that mirror the code.
+4. **Old code is the oracle:** Checks out the base commit in a detached `git worktree`, runs the same inputs against old & new side by side, and flags undeclared diffs. Fixes silent regressions.
+5. **Adversarial inputs:** Synthesizes property generators from TypeScript types & Zod schemas, blended with `-0`, `NaN`, `__proto__`, circular refs, DST dates, and huge/empty values. Fixes missing edge cases.
+6. **Ephemeral by default:** Runs live in `.gauntlet/run-<id>/` and are deleted after exit; only shrunk failing counterexamples are promoted to permanent tests. Fixes test debt.
+7. **Verdicts for context windows:** Compact JSON capped by `--budget <N>tok`: broken rule, shrunk counterexample, `file:line`, and fixed classification. Fixes wasted context and buried signal.
+
+---
+
+## Quickstart
+
+### 1. Install
+
+```bash
+npm install -D gauntlet-verify vitest typescript
+```
+
+### 2. Write a Contract (`contracts/applyDiscount.contract.ts`)
+
+```ts
+import { contract, invariant, forbid, changes, fc } from "gauntlet-verify"
+import { applyDiscount } from "../src/pricing"
+
+export default contract(applyDiscount, {
+  intent: "Apply a percentage discount; cap total discount at 50%",
+  inputs: () => [
+    fc.record({
+      subtotal: fc.double({ min: 0, max: 10_000, noNaN: true }),
+      discountPct: fc.double({ min: -50, max: 150, noNaN: true }),
+    }),
+  ],
+  invariants: [
+    invariant("never negative", (r) => r.total >= 0),
+    invariant("never above original", (r, [cart]) => r.total <= cart.subtotal),
+    invariant("cap holds at 50%", (r, [cart]) => r.total >= cart.subtotal * 0.5),
+  ],
+  forbid: [
+    forbid.throws({ except: ["InvalidCouponError"] }),
+    forbid.mutatesInput(),
+  ],
+  changes: [
+    changes.only("total", "when discountPct > 50"),
+  ],
+})
+```
+
+### 3. Lock & Verify
+
+```bash
+# Lock the contract hash (or pull from a GitHub issue with `gauntlet lock --issue 42`)
+npx gauntlet lock contracts/applyDiscount.contract.ts
+
+# Run diff-scoped fast verification
+npx gauntlet verify --diff HEAD --tier fast --budget 2000tok
+```
+
+### 4. JSON Verdict Schema
+
+```json
+{
+  "status": "FAIL",
+  "tier": "fast",
+  "contract_hash": "a91f4815db40",
+  "contracts_run": ["contracts/applyDiscount.contract.ts"],
+  "failures": [
+    {
+      "id": "f-01",
+      "rule": "never above original",
+      "counterexample": [{ "subtotal": 100, "discountPct": -10 }],
+      "got": { "total": 110 },
+      "at": "src/pricing.ts:12",
+      "verdict": "IMPL_BUG",
+      "hint": "Invariant \"never above original\" returned false"
+    }
+  ],
+  "dropped_test_bugs": 0,
+  "mutation_score": null,
+  "undeclared_diffs": 0,
+  "goalpost_moved": false,
+  "ms": 1412
+}
+```
+
+### Verdict Classifications & Required Agent Moves
+
+- `IMPL_BUG`: New code breaks a locked `invariant`, `forbid`, or mutation gate -> Fix the code and rerun.
+- `TEST_BUG`: Auto-generated invalid input threw identically on the base commit -> Dropped automatically by Gauntlet; no action.
+- `CONTRACT_AMBIGUOUS`: Old and new code differ where invariants pass and no `changes()` rule permits it -> Stop and ask the human.
+- `GOALPOST_MOVED`: Contract file was edited after its `.gauntlet/locks/` hash was locked -> Stop; human reviews `contract_diff`.
+
+---
+
+## UI & Browser Contracts
+
+```ts
+import { uiContract, uiInvariant, forbid, fc } from "gauntlet-verify"
+import { StatusCard } from "../src/components/StatusCard"
+
+export default uiContract(StatusCard, {
+  intent: "Render heading and count; toggle details without a11y violations",
+  props: fc.record({ title: fc.string({ minLength: 1 }), count: fc.nat(1000) }),
+  invariants: [
+    uiInvariant("shows count", (ctx) => ctx.text.includes(String(ctx.props.count))),
+  ],
+  forbid: [forbid.throws(), forbid.consoleError(), forbid.brokenText(), forbid.a11yViolations()],
+})
+```
+
+---
+
+## CLI Reference
+
+```bash
+npx gauntlet verify --diff HEAD --tier fast --budget 2000tok
+npx gauntlet verify --diff HEAD --tier deep --mutation-threshold 0.8 --budget 2000tok
+npx gauntlet verify --tier visual --url http://localhost:3000 --screenshots
+npx gauntlet lock contracts/applyDiscount.contract.ts
+npx gauntlet lock --issue 42
+npx gauntlet promote f-01 --out tests/gauntlet/apply-discount-f-01.test.ts
+npx gauntlet scope --diff HEAD
+```
+
+### Optional `gauntlet.config.json`
+
+```json
+{
+  "contractsDir": "contracts",
+  "locksDir": ".gauntlet/locks",
+  "blockedHosts": ["api.production-provider.com"],
+  "secretEnvKeys": ["DATABASE_URL", "JWT_SECRET"],
+  "dbSetupFiles": ["tests/setup.ts"],
+  "dbGlobalSetup": ["tests/global-setup.ts"]
+}
+```
+
+---
+
+## GitHub Actions CI Integration
+
+```yaml
+name: Gauntlet Verification
+on: [pull_request]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx gauntlet verify --ci --diff origin/${{ github.base_ref }} --tier fast --budget 2000tok
+```

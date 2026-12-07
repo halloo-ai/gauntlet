@@ -530,6 +530,12 @@ export default async function HomePage() {
               Blind Contract Skill
             </a>
             <a
+              href="/llms.txt"
+              className="font-mono transition-colors hover:text-[#111113]"
+            >
+              llms.txt
+            </a>
+            <a
               href={LICENSE_URL}
               target="_blank"
               rel="noopener noreferrer"
