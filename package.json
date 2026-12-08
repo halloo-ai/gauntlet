@@ -1,6 +1,6 @@
 {
   "name": "gauntlet-verify",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "An adversarial verification framework built for AI coding agents — locked contracts, old-vs-new worktree oracle, line-scoped mutation gate, UI & visual probes, and token-budgeted JSON verdicts.",
   "license": "MIT",
   "homepage": "https://gauntlet-verify.vercel.app",
@@ -41,7 +41,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && chmod +x dist/cli.js",
+    "build": "tsc -p tsconfig.build.json && node -e \"if(process.platform!=='win32')require('node:fs').chmodSync('dist/cli.js',0o755)\"",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "gauntlet": "tsx src/cli.ts"

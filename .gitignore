@@ -1,8 +1,7 @@
 node_modules
 dist
-.gauntlet/run-*/
-.gauntlet/last-failures.json
-.gauntlet/screenshots
+.gauntlet/
+benchmarks/judge-eval-cache.json
 .DS_Store
 *.tsbuildinfo
 .vercel

@@ -1,12 +1,16 @@
 import { execFileSync } from "node:child_process"
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import * as fc from "fast-check"
 import { afterEach, describe, expect, it } from "vitest"
 import { z } from "zod"
 import { adversarial, changes, contract, forbid, fromZod, invariant } from "../src/index.js"
-import { createBaseWorktree, evaluateWithOracle } from "../src/oracle.js"
+import {
+  clearBaseWorktreeCache,
+  createBaseWorktree,
+  evaluateWithOracle,
+} from "../src/oracle.js"
 import { synthesizeInputsForContract } from "../src/type-gen.js"
 
 const tempDirs: string[] = []
@@ -138,13 +142,52 @@ describe("Adversarial Generators, Type-Gen & Worktree Oracle", () => {
     writeFileSync(path.join(repo, "file.ts"), "export const x = 2\n", "utf8")
 
     const runDir = path.join(repo, ".gauntlet/run-1")
-    const wt = createBaseWorktree(repo, runDir, "HEAD")
+    const wt = createBaseWorktree(repo, runDir, "HEAD", { cache: false })
     expect(wt).not.toBeNull()
     expect(wt!.worktreePath).toContain("base-worktree")
     wt!.cleanup()
 
     const list = execFileSync("git", ["worktree", "list"], { cwd: repo, encoding: "utf8" })
     expect(list).not.toContain("base-worktree")
+
+    // Persistent base-SHA worktree cache: reuses same SHA, recovers from corrupt marker, and LRU-prunes
+    const cached1 = createBaseWorktree(repo, runDir, "HEAD", { maxCacheEntries: 2 })
+    expect(cached1).not.toBeNull()
+    expect(cached1!.reused).toBe(false)
+    expect(cached1!.worktreePath).toContain("base-cache")
+    cached1!.cleanup()
+    expect(existsSync(cached1!.worktreePath)).toBe(true)
+
+    const cached2 = createBaseWorktree(repo, runDir, "HEAD", { maxCacheEntries: 2 })
+    expect(cached2).not.toBeNull()
+    expect(cached2!.reused).toBe(true)
+    expect(cached2!.worktreePath).toBe(cached1!.worktreePath)
+
+    // Corrupt ready marker triggers clean rebuild
+    rmSync(`${cached2!.worktreePath}.ready`, { force: true })
+    const rebuilt = createBaseWorktree(repo, runDir, "HEAD", { maxCacheEntries: 2 })
+    expect(rebuilt).not.toBeNull()
+    expect(rebuilt!.reused).toBe(false)
+
+    // LRU eviction: create 2 more commits so total > maxCacheEntries (2)
+    writeFileSync(path.join(repo, "file.ts"), "export const x = 3\n", "utf8")
+    execFileSync("git", ["add", "."], { cwd: repo, stdio: "pipe" })
+    execFileSync("git", ["commit", "-m", "c2"], { cwd: repo, stdio: "pipe" })
+    const c2 = createBaseWorktree(repo, runDir, "HEAD", { maxCacheEntries: 2 })
+    expect(c2).not.toBeNull()
+
+    writeFileSync(path.join(repo, "file.ts"), "export const x = 4\n", "utf8")
+    execFileSync("git", ["add", "."], { cwd: repo, stdio: "pipe" })
+    execFileSync("git", ["commit", "-m", "c3"], { cwd: repo, stdio: "pipe" })
+    const c3 = createBaseWorktree(repo, runDir, "HEAD", { maxCacheEntries: 2 })
+    expect(c3).not.toBeNull()
+
+    const cacheEntries = readdirSync(path.join(repo, ".gauntlet/base-cache"), { withFileTypes: true }).filter((d) =>
+      d.isDirectory()
+    )
+    expect(cacheEntries.length).toBeLessThanOrEqual(2)
+
+    clearBaseWorktreeCache(repo)
 
     // Adversarial generator sanity
     expect(fc.sample(adversarial.hhmm({ includeHostile: true }), 5).length).toBe(5)

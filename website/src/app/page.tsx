@@ -158,7 +158,7 @@ export default async function HomePage() {
               {/* Left Column */}
               <div className="lg:col-span-7">
                 <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#787a82]">
-                  gauntlet-verify · v0.1.0 · MIT License
+                  gauntlet-verify · v0.2.0 · MIT License
                 </p>
 
                 <h1 className="mt-5 text-4xl font-semibold tracking-[-0.035em] text-[#f3f4f6] sm:text-5xl lg:text-[56px] lg:leading-[1.06]">
@@ -166,9 +166,10 @@ export default async function HomePage() {
                 </h1>
 
                 <p className="mt-6 max-w-xl text-base leading-relaxed text-[#9ca3af] sm:text-lg">
-                  An agent locks what a change must do in a contract. Gauntlet attacks the diff —
-                  with adversarial inputs, an old-vs-new worktree oracle, and a mutation gate — and
-                  returns a compact JSON verdict it cannot game.
+                  Zero-config on day one via <code className="font-mono text-[#e4e4e7]">npx gauntlet init</code> —
+                  a warm daemon runs incremental TypeScript, affected Vitest tests, an in-memory
+                  ternary mutator (~787ms warm), and a veto-only System-One judge with Loop 2
+                  AppSec escalation. Opt in to locked contracts for high-assurance invariants.
                 </p>
 
                 <div className="mt-8 max-w-lg">
@@ -266,6 +267,48 @@ export default async function HomePage() {
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Gauntlet v2 Architecture Highlights */}
+        <section className="border-b border-[#1f2228] bg-[#0e1013] py-10">
+          <div className="mx-auto grid max-w-6xl gap-6 px-4 sm:grid-cols-3 sm:px-6 lg:px-8">
+            <div className="rounded-md border border-[#1f2228] bg-[#111214] p-5">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-[#e5482e]">
+                Warm Daemon · 787ms
+              </p>
+              <h3 className="mt-2 text-sm font-semibold text-[#f3f4f6]">
+                Zero-config inner loop
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#9ca3af]">
+                Persistent TS Language Service, warm Vitest pool, and in-memory ternary mutator
+                over Unix sockets or Windows named pipes.
+              </p>
+            </div>
+            <div className="rounded-md border border-[#1f2228] bg-[#111214] p-5">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-[#e5482e]">
+                System-One Judge · p50 219ms
+              </p>
+              <h3 className="mt-2 text-sm font-semibold text-[#f3f4f6]">
+                Veto-only calibrated logprobs
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#9ca3af]">
+                Catches weakened tests, swallowed catches, and stubs on local RTX GPU / MLX /
+                offline rules — 0/11 holdout false vetoes, 16/16 catch rate.
+              </p>
+            </div>
+            <div className="rounded-md border border-[#1f2228] bg-[#111214] p-5">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-[#e5482e]">
+                Loop 2 CoT · AppSec & Next.js
+              </p>
+              <h3 className="mt-2 text-sm font-semibold text-[#f3f4f6]">
+                Escalated security & SSR review
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#9ca3af]">
+                High-risk diffs route to Loop 2 review for IDOR/RBAC, multi-tenant orgId queries,
+                &quot;use client&quot; leaks, and webhook verification.
+              </p>
             </div>
           </div>
         </section>

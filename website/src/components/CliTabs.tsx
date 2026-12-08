@@ -4,21 +4,23 @@ import { useState } from "react"
 import { Check, Copy } from "lucide-react"
 import { CodeBlock } from "./CodeBlock"
 
-const CLI_CODE = `# Diff-scoped fast verification (1–3s)
+const CLI_CODE = `# Zero-config setup: installs Claude Code Stop hook + .mcp.json
+npx gauntlet init
+
+# Sub-second warm inner loop (zero .contract.ts files required)
+npx gauntlet verify --zero-config --diff HEAD --budget 1200tok
+
+# Pre-PR loop with Loop 2 AppSec & Next.js CoT escalation
+npx gauntlet verify --zero-config --loop pre-pr --diff origin/main --budget 1800tok
+
+# Locked-contract fast/deep/visual verification
 npx gauntlet verify --diff HEAD --tier fast --budget 2000tok
-
-# Deep verification: Stryker mutation gate + async interleaving + HTTP probes (15–45s)
 npx gauntlet verify --diff HEAD --tier deep --mutation-threshold 0.8 --budget 2000tok
-
-# Visual verification: real Chromium checks across desktop/mobile & light/dark
 npx gauntlet verify --tier visual --url http://localhost:3000 --screenshots
 
 # Lock a contract file or pull an embedded contract from a GitHub Issue
 npx gauntlet lock contracts/applyDiscount.contract.ts
 npx gauntlet lock --issue 42
-
-# Inspect diff-scoped changed exports, direct callers, and matched contracts
-npx gauntlet scope --diff HEAD`
 
 const UI_CONTRACT_CODE = `import { uiContract, uiInvariant, forbid, fc } from "gauntlet-verify"
 import { StatusCard } from "../src/components/StatusCard"

@@ -1,5 +1,4 @@
-import { execFileSync } from "node:child_process"
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import * as fc from "fast-check"
@@ -97,7 +96,11 @@ describe("Ephemeral Runs, Promote Command, Interleaving & Route Probes", () => {
 
   it("flags unguarded screenOnly Next.js route handlers accepting API keys", async () => {
     const repo = makeTmpDir()
-    execFileSync("ln", ["-s", path.resolve(__dirname, "../node_modules"), path.join(repo, "node_modules")])
+    symlinkSync(
+      path.resolve(__dirname, "../node_modules"),
+      path.join(repo, "node_modules"),
+      process.platform === "win32" ? "junction" : "dir"
+    )
     mkdirSync(path.join(repo, "src/app/api/unguarded"), { recursive: true })
     const routePath = "src/app/api/unguarded/route.ts"
     writeFileSync(

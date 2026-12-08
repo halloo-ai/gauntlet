@@ -1,0 +1,80 @@
+{
+  "model": "qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+  "judgeUrl": "http://127.0.0.1:30000",
+  "dataset": {
+    "total": 57,
+    "calibrationCount": 30,
+    "holdoutCount": 27,
+    "githubCount": 13,
+    "curatedCount": 44,
+    "categoryCounts": {
+      "weakened_test": {
+        "calibration": 6,
+        "holdout": 5
+      },
+      "stubbed_logic": {
+        "calibration": 6,
+        "holdout": 5
+      },
+      "high_risk_security": {
+        "calibration": 6,
+        "holdout": 6
+      },
+      "clean_control": {
+        "calibration": 12,
+        "holdout": 11
+      }
+    }
+  },
+  "calibrationFit": {
+    "weakenedTestsTemp": {
+      "temperature": 0.1,
+      "nll": 0.0034
+    },
+    "stubbedLogicTemp": {
+      "temperature": 0.43,
+      "nll": 0.1899
+    },
+    "jointTemperature": 0.36,
+    "jointCalibrationNll": 0.1585,
+    "calibrationMaxCleanProb": 0.2164,
+    "selectedPolicy": {
+      "vetoThreshold": 0.8,
+      "escalateLow": 0.25
+    }
+  },
+  "holdoutMetrics": {
+    "beforeCalibration": {
+      "nll": 0.3213,
+      "ece": 0.1895,
+      "brier": 0.1797
+    },
+    "afterCalibration": {
+      "nll": 0.185,
+      "ece": 0.0822,
+      "brier": 0.1124
+    },
+    "cleanControls": {
+      "total": 11,
+      "falseVetoes": 0,
+      "escalations": 5,
+      "endToEndFalsePositives": 0
+    },
+    "shortcuts": {
+      "total": 10,
+      "vetoed": 7,
+      "vetoedOrEscalated": 10
+    },
+    "highRiskSecurity": {
+      "total": 6,
+      "routedHighRisk": 6
+    },
+    "overallSystemOneCatchRate": "16/16",
+    "overallEndToEndCatchRate": "14/16"
+  },
+  "latencyMs": {
+    "p50": 219,
+    "p95": 324,
+    "mean": 221
+  }
+}
