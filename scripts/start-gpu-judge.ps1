@@ -15,8 +15,8 @@
       --host 0.0.0.0 --port 30000 --mem-fraction-static 0.78 --max-model-len 8192
 #>
 param(
-  [string]$LlamaServer = "C:\Users\kk261\.gauntlet-tools\llama-cpp\llama-server.exe",
-  [string]$ModelPath = "C:\Users\kk261\.gauntlet-tools\models\qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+  [string]$LlamaServer = (Join-Path $HOME ".gauntlet-tools\llama-cpp\llama-server.exe"),
+  [string]$ModelPath = (Join-Path $HOME ".gauntlet-tools\models\qwen2.5-coder-7b-instruct-q4_k_m.gguf"),
   [string]$ListenHost = "127.0.0.1",
   [int]$Port = 30000,
   [int]$ContextSize = 8192,
