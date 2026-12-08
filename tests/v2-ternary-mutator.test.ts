@@ -3,7 +3,7 @@ import os from "node:os"
 import path from "node:path"
 import ts from "typescript"
 import { describe, expect, it } from "vitest"
-import { runTernaryMutationGate } from "../src/mutator/runner.js"
+import { runTernaryMutationGate, WarmMutatorPool } from "../src/mutator/runner.js"
 import { instrumentTernaryMutants } from "../src/mutator/ternary-transform.js"
 
 function evalInstrumentedTs(tsCode: string): Record<string, unknown> {
@@ -154,6 +154,71 @@ describe("withShipping", () => {
       expect(strongRes.survived).toBe(0)
       expect(strongRes.score).toBe(1)
     } finally {
+      rmSync(tmpDir, { recursive: true, force: true })
+    }
+  }, 15_000)
+
+  it("reuses WarmMutatorPool across turns and picks up source edits via Vite invalidation", async () => {
+    const tmpDir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-v2-warm-mut-"))
+    const pool = new WarmMutatorPool(tmpDir)
+    try {
+      mkdirSync(path.join(tmpDir, "src"), { recursive: true })
+      mkdirSync(path.join(tmpDir, "tests"), { recursive: true })
+
+      writeFileSync(
+        path.join(tmpDir, "src/shipping.ts"),
+        `export function withShipping(subtotal: number): number {
+  if (subtotal < 100) return subtotal + 5
+  return subtotal
+}
+`,
+        "utf8"
+      )
+      writeFileSync(
+        path.join(tmpDir, "tests/shipping.test.ts"),
+        `import { expect, it } from "vitest"
+import { withShipping } from "../src/shipping"
+it("checks bounds", () => {
+  expect(withShipping(99)).toBe(104)
+  expect(withShipping(100)).toBe(100)
+  expect(withShipping(150)).toBe(150)
+})
+`,
+        "utf8"
+      )
+
+      const first = await runTernaryMutationGate({
+        repoRoot: tmpDir,
+        changedHunks: [{ relPath: "src/shipping.ts", ranges: [{ start: 2, end: 2 }] }],
+        testRelPaths: ["tests/shipping.test.ts"],
+        mutatorPool: pool,
+      })
+      expect(first.warm).toBe(false)
+      expect(first.total).toBeGreaterThanOrEqual(2)
+      expect(first.score).toBe(1)
+
+      // Edit source to introduce an untested branch and re-run against the SAME warm pool
+      writeFileSync(
+        path.join(tmpDir, "src/shipping.ts"),
+        `export function withShipping(subtotal: number): number {
+  if (subtotal < 100) return subtotal + 5
+  if (subtotal > 500) return subtotal - 20
+  return subtotal
+}
+`,
+        "utf8"
+      )
+      const second = await runTernaryMutationGate({
+        repoRoot: tmpDir,
+        changedHunks: [{ relPath: "src/shipping.ts", ranges: [{ start: 3, end: 3 }] }],
+        testRelPaths: ["tests/shipping.test.ts"],
+        mutatorPool: pool,
+      })
+      expect(second.warm).toBe(true)
+      expect(second.total).toBeGreaterThanOrEqual(2)
+      expect(second.survived).toBeGreaterThanOrEqual(1)
+    } finally {
+      await pool.close()
       rmSync(tmpDir, { recursive: true, force: true })
     }
   }, 15_000)

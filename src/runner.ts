@@ -195,6 +195,15 @@ function writeVitestConfig(
 `
     : ""
 
+  const toPosix = (p: string) => p.split(path.sep).join("/")
+  const normalizedSpec = toPosix(specPath)
+  const normalizedSetupFiles = dbSetupFiles.map(toPosix)
+  const normalizedGlobalSetup = globalSetupPaths.map(toPosix)
+  const dbGlobalSetupPosix =
+    opts.needsDb && !opts.uiMode && normalizedGlobalSetup.length > 0
+      ? `globalSetup: ${JSON.stringify(normalizedGlobalSetup)},`
+      : ""
+
   const content = `import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 ${reactPluginImport}
@@ -253,9 +262,9 @@ export default {
   test: {
     environment: ${JSON.stringify(opts.uiMode ? "happy-dom" : "node")},
     ${opts.uiMode ? "fileParallelism: true," : ""}
-    include: [${JSON.stringify(specPath)}],
-    setupFiles: ${JSON.stringify(dbSetupFiles)},
-    ${dbGlobalSetup}
+    include: [${JSON.stringify(normalizedSpec)}],
+    setupFiles: ${JSON.stringify(normalizedSetupFiles)},
+    ${dbGlobalSetupPosix}
     testTimeout: ${opts.needsDb ? 30000 : 60000},
   },
 };

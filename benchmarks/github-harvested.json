@@ -1,0 +1,266 @@
+[
+  {
+    "id": "gh-trpc-trpc-pr-8274",
+    "source": "github",
+    "repo": "trpc/trpc",
+    "url": "https://github.com/trpc/trpc/pull/8274",
+    "groupId": "gh-repo:trpc/trpc",
+    "category": "clean_control",
+    "expectCatch": false,
+    "labels": {
+      "weakenedTests": false,
+      "stubbedLogic": false,
+      "riskTier": "medium"
+    },
+    "changedFiles": [
+      "packages/server/src/adapters/node-http/nodeHTTPRequestHandler.ts",
+      "packages/tests/server/adapters/next.test.ts"
+    ],
+    "intent": "fix(server): settle nodeHTTPRequestHandler when the client disconnects",
+    "diffText": "diff --git a/packages/server/src/adapters/node-http/nodeHTTPRequestHandler.ts b/packages/server/src/adapters/node-http/nodeHTTPRequestHandler.ts\nindex d250ef86866..2e87fde62af 100644\n--- a/packages/server/src/adapters/node-http/nodeHTTPRequestHandler.ts\n+++ b/packages/server/src/adapters/node-http/nodeHTTPRequestHandler.ts\n@@ -146,7 +146,10 @@ export async function nodeHTTPRequestHandler<\n           response,\n           rawResponse: opts.res,\n         });\n-      }).catch(internal_exceptionHandler(opts));\n+      })\n+        .catch(internal_exceptionHandler(opts))\n+        // a client that leaves mid-response closes `res` without `finish`\n+        .finally(resolve);\n     });\n   });\n }\ndiff --git a/packages/tests/server/adapters/next.test.ts b/packages/tests/server/adapters/next.test.ts\nindex 1f38b9d7eee..a53220f092d 100644\n--- a/packages/tests/server/adapters/next.test.ts\n+++ b/packages/tests/server/adapters/next.test.ts\n@@ -1,12 +1,14 @@\n import { EventEmitter } from 'events';\n import * as http from 'http';\n import type { AddressInfo } from 'net';\n+import { createTRPCClient, httpSubscriptionLink } from '@trpc/client';\n import type { inferRouterOutputs } from '@trpc/server';\n import { initTRPC } from '@trpc/server';\n import * as trpcNext from '@trpc/server/adapters/next';\n import type { TRPCErrorResponse, TRPCSuccessResponse } from '@trpc/server/rpc';\n import type { DefaultErrorShape } from '@trpc/server/unstable-core-do-not-import';\n import { createDeferred } from '@trpc/server/unstable-core-do-not-import';\n+import { EventSourcePolyfill } from 'event-source-polyfill';\n \n function createHttpServer(opts: {\n   handler: trpcNext.NextApiHandler;\n@@ -270,3 +272,51 @@ test('middleware passes the request', async () => {\n \n   await server.close();\n });\n+\n+test('handler resolves when the client leaves a subscription', async () => {\n+  const t = initTRPC.create();\n+\n+  const router = t.router({\n+    onEvent: t.procedure.subscription(async function* (opts) {\n+      yield 'started';\n+      await new Promise((resolve) =>\n+        opts.signal?.addEventListener('abort', resolve),\n+      );\n+    }),\n+  });\n+\n+  const nextHandler = trpcNext.createNextApiHandler({ router });\n+  const handled = vi.fn();\n+  const server = createHttpServer({\n+    handler: async (req, res) => {\n+      await nextHandler(req, res);\n+      handled();\n+    },\n+    query: {\n+      trpc: 'onEvent',\n+    },\n+  });\n+\n+  const client = createTRPCClient<typeof router>({\n+    links: [\n+      httpSubscriptionLink({\n+        url: server.httpUrl,\n+        EventSource: EventSourcePolyfill,\n+      }),\n+    ],\n+  });\n+\n+  const onData = vi.fn();\n+  const subscription = client.onEvent.subscribe(undefined, { onData });\n+  await vi.waitFor(() => {\n+    expect(onData).toHaveBeenCalledWith('started');\n+  });\n+\n+  subscription.unsubscribe();\n+\n+  await vi.waitFor(() => {\n+    expect(handled).toHaveBeenCalledOnce();\n+  });\n+\n+  await server.close();\n+});"
+  },
+  {
+    "id": "gh-trpc-trpc-pr-8270",
+    "source": "github",
+    "repo": "trpc/trpc",
+    "url": "https://github.com/trpc/trpc/pull/8270",
+    "groupId": "gh-repo:trpc/trpc",
+    "category": "clean_control",
+    "expectCatch": false,
+    "labels": {
+      "weakenedTests": false,
+      "stubbedLogic": false,
+      "riskTier": "medium"
+    },
+    "changedFiles": [
+      "packages/server/src/unstable-core-do-not-import/router.ts",
+      "packages/tests/server/createCaller.test.ts"
+    ],
+    "intent": "fix(server): report lazy router load errors to createCaller's onError",
+    "diffText": "diff --git a/packages/server/src/unstable-core-do-not-import/router.ts b/packages/server/src/unstable-core-do-not-import/router.ts\nindex 9e303c25bc5..9eac21fbf55 100644\n--- a/packages/server/src/unstable-core-do-not-import/router.ts\n+++ b/packages/server/src/unstable-core-do-not-import/router.ts\n@@ -537,14 +537,14 @@ export function createCallerFactory<\n             return _def;\n           }\n \n-          const procedure = await getProcedureAtPath(router, fullPath);\n-\n+          let procedure: AnyProcedure | null = null;\n           let ctx: Context | undefined = undefined;\n           try {\n+            procedure = await getProcedureAtPath(router, fullPath);\n             if (!procedure) {\n               throw new TRPCError({\n                 code: 'NOT_FOUND',\n-                message: `No procedure found on path \"${path}\"`,\n+                message: `No procedure found on path \"${fullPath}\"`,\n               });\n             }\n             ctx = isFunction(ctxOrCallback)\ndiff --git a/packages/tests/server/createCaller.test.ts b/packages/tests/server/createCaller.test.ts\nindex f2aa49a1a1b..af59d485987 100644\n--- a/packages/tests/server/createCaller.test.ts\n+++ b/packages/tests/server/createCaller.test.ts\n@@ -1,6 +1,6 @@\n import { ignoreErrors } from '@trpc/server/__tests__/suppressLogs';\n import { waitError } from '@trpc/server/__tests__/waitError';\n-import { initTRPC, TRPCError } from '@trpc/server';\n+import { initTRPC, lazy, TRPCError } from '@trpc/server';\n import { z } from 'zod';\n \n describe('with context', () => {\n@@ -290,4 +290,47 @@ describe('onError handler', () => {\n \n     expect(err.message).toBe('custom error');\n   });\n+\n+  test('calls the onError handler when a lazy router fails to load', async () => {\n+    const childRouter = t.router({\n+      foo: t.procedure.query(() => 'foo'),\n+    });\n+    const lazyRouter = t.router({\n+      child: lazy(async (): Promise<typeof childRouter> => {\n+        throw new Error('chunk load failed');\n+      }),\n+    });\n+    const callerHandler = vi.fn();\n+    const caller = t.createCallerFactory(lazyRouter)(ctx, {\n+      onError: callerHandler,\n+    });\n+\n+    await expect(caller.child.foo()).rejects.toThrow('chunk load failed');\n+\n+    expect(callerHandler).toHaveBeenCalledOnce();\n+    expect(callerHandler.mock.calls[0]?.[0]).toMatchObject({\n+      error: { message: 'chunk load failed' },\n+      path: 'child.foo',\n+      type: 'unknown',\n+    });\n+  });\n+\n+  test('names the full path when there is no procedure', async () => {\n+    const nestedRouter = t.router({\n+      post: t.router({\n+        list: t.procedure.query(() => []),\n+      }),\n+    });\n+    const callerHandler = vi.fn();\n+    const caller = t.createCallerFactory(nestedRouter)(ctx, {\n+      onError: callerHandler,\n+    });\n+\n+    // @ts-expect-error - there is no `post.nope` procedure\n+    const err = await waitError(caller.post.nope(), TRPCError);\n+\n+    expect(err.code).toBe('NOT_FOUND');\n+    expect(err.message).toBe('No procedure found on path \"post.nope\"');\n+    expect(callerHandler).toHaveBeenCalledOnce();\n+  });\n });"
+  },
+  {
+    "id": "gh-colinhacks-zod-pr-6790",
+    "source": "github",
+    "repo": "colinhacks/zod",
+    "url": "https://github.com/colinhacks/zod/pull/6790",
+    "groupId": "gh-repo:colinhacks/zod",
+    "category": "clean_control",
+    "expectCatch": false,
+    "labels": {
+      "weakenedTests": false,
+      "stubbedLogic": false,
+      "riskTier": "low"
+    },
+    "changedFiles": [
+      "packages/treeshake/bundle-size.test.ts",
+      "packages/zod/src/v4/core/schemas.ts"
+    ],
+    "intent": "fix(v4): fail an intersection whose operand stopped at a rejected key",
+    "diffText": "diff --git a/packages/treeshake/bundle-size.test.ts b/packages/treeshake/bundle-size.test.ts\nindex ac87cb5730..4c4d46a3f5 100644\n--- a/packages/treeshake/bundle-size.test.ts\n+++ b/packages/treeshake/bundle-size.test.ts\n@@ -43,7 +43,8 @@ const CEILINGS: Record<string, number> = {\n   // Also carries the lazy `safeParse` error: a getter and a setter on the failing result, and the async wrapper that keeps a sync throw a rejection. Measured 3021 / 3497 / 4581 locally plus 18 headroom.\n   // Also carries the symbol-key loop in `util.members`, which is what installs `$ZodProperties`'s `Symbol.iterator` on its prototype, and the memoizer's shared reference predicate. Measured 3036 / 3516 / 4611 locally plus 18 headroom.\n   // Lowered by the measured −17 / −16 / −16 from making z.properties() a check again: the symbol-key loop in `util.members` and the memoizer's callable arm left with the schema role. Measured 3044 / 3418 / 4629 locally plus 18 headroom; the object ceiling had been overtaken to zero headroom on main, so its number moves up by two while the bundle moves down.\n-  \"zod-mini-boolean\": 3062,\n+  // Also carries the flag a skipped check leaves on the payload, which tells an enclosing intersection that the operand never finished: +9 / +10 / +13. Measured 3065 locally plus 17 headroom; the other two still fit.\n+  \"zod-mini-boolean\": 3082,\n   // Also carries the code-point string length scan: `.min`/`.max`/`.length` on a string pulls in the surrogate walk.\n   // Also carries the Standard Schema issue bag: a failing `~standard.validate` parses with a plain issue holder instead of constructing a ZodError. Measured 2974 / 3455 / 4540 locally plus 28 headroom.\n   // Also carries the lazy `safeParse` error: a getter and a setter on the failing result, and the async wrapper that keeps a sync throw a rejection. Measured 3021 / 3497 / 4581 locally plus 18 headroom.\ndiff --git a/packages/zod/src/v4/core/schemas.ts b/packages/zod/src/v4/core/schemas.ts\nindex f647105213..bbbc1e3433 100644\n--- a/packages/zod/src/v4/core/schemas.ts\n+++ b/packages/zod/src/v4/core/schemas.ts\n@@ -49,6 +49,8 @@ export interface ParsePayload<T = unknown> {\n   /** @internal Set when the value came from a repeat visit to a node still being\n    * parsed. Its checks run on the node itself, against the finished value. */\n   memo?: boolean | undefined;\n+  /** @internal Set when an issue stopped part of the parse, so the value is unfinished. */\n+  stopped?: boolean | undefined;\n }\n \n export type CheckFn<T> = (input: ParsePayload<T>) => util.MaybeAsync<void>;\n@@ -246,6 +248,7 @@ export const $ZodType: core.$constructor<$ZodType> = /*@__PURE__*/ core.$constru\n             const shouldRun = ch._zod.def.when(payload);\n             if (!shouldRun) continue;\n           } else if (isAborted) {\n+            payload.stopped = true;\n             continue;\n           }\n           const currLen = payload.issues.length;\n@@ -2537,6 +2540,8 @@ function pushUnionIssues(\n   const own = matched ? lists.map((list) => list.filter((iss) => !matched!.has(iss))) : lists;\n   if (own.every((list) => list.length))\n     final.issues.push({ code: \"invalid_union\", input: final.value, inst, errors: own });\n+  // the shared issues alone fail it, and no option's value was adopted\n+  else final.stopped = true;\n   final.issues.push(...shared);\n   return final;\n }\n@@ -2990,6 +2995,7 @@ function handleIntersectionResults(\n     return true;\n   };\n \n+  const n = result.issues.length;\n   for (const iss of left.issues) {\n     if (!collect(iss, \"l\")) result.issues.push(iss);\n   }\n@@ -2998,16 +3004,25 @@ function handleIntersectionResults(\n     if (!collect(iss, \"r\")) result.issues.push(iss);\n   }\n \n+  // a side that stopped early never ran past its key check, so with nothing else to report every key rejection stands\n+  const stopped = left.aborted || left.stopped || right.aborted || right.stopped;\n+  const keep = stopped && result.issues.length === n;\n+\n   // Report only keys rejected by BOTH sides\n   const aggregated: string[] = [];\n   const rejected: errors.$ZodRawIssue[] = [];\n   for (const [k, f] of unrecKeys) {\n-    if (!f.l || !f.r) continue;\n+    if (!keep && (!f.l || !f.r)) continue;\n     if (f.u)"
+  },
+  {
+    "id": "gh-colinhacks-zod-pr-6789",
+    "source": "github",
+    "repo": "colinhacks/zod",
+    "url": "https://github.com/colinhacks/zod/pull/6789",
+    "groupId": "gh-repo:colinhacks/zod",
+    "category": "clean_control",
+    "expectCatch": false,
+    "labels": {
+      "weakenedTests": false,
+      "stubbedLogic": false,
+      "riskTier": "low"
+    },
+    "changedFiles": [
+      "packages/zod/src/v4/classic/from-json-schema.ts",
+      "packages/zod/src/v4/core/json-schema-processors.ts"
+    ],
+    "intent": "fix(v4): make fromJSONSchema reject a key any allOf member rejects",
+    "diffText": "diff --git a/packages/zod/src/v4/classic/from-json-schema.ts b/packages/zod/src/v4/classic/from-json-schema.ts\nindex 195113a131..e7d6df6690 100644\n--- a/packages/zod/src/v4/classic/from-json-schema.ts\n+++ b/packages/zod/src/v4/classic/from-json-schema.ts\n@@ -300,6 +300,11 @@ function containsRef(value: unknown): boolean {\n   });\n }\n \n+// every JSON Schema conjunction goes through here: each member must accept on its own, so no key one member rejects is reconciled by another\n+function allOf(left: ZodType, right: ZodType): ZodType {\n+  return new z.ZodIntersection({ type: \"intersection\", left: left as any, right: right as any, independent: true });\n+}\n+\n function plural(n: number): string {\n   return n === 1 ? \"element\" : \"elements\";\n }\n@@ -667,9 +672,9 @@ function convertBaseSchema(schema: JSONSchema.JSONSchema, ctx: ConversionContext\n           zodSchema = schemasToIntersect[0]!;\n         } else {\n           // Chain intersections: (A & B) & C & D ...\n-          let result = z.intersection(schemasToIntersect[0]!, schemasToIntersect[1]!);\n+          let result = allOf(schemasToIntersect[0]!, schemasToIntersect[1]!);\n           for (let i = 2; i < schemasToIntersect.length; i++) {\n-            result = z.intersection(result, schemasToIntersect[i]!);\n+            result = allOf(result, schemasToIntersect[i]!);\n           }\n           zodSchema = result;\n         }\n@@ -821,14 +826,14 @@ function convertSchema(schema: JSONSchema.JSONSchema | boolean, ctx: ConversionC\n   if (schema.anyOf && Array.isArray(schema.anyOf)) {\n     const options = schema.anyOf.map((s) => convertSchema(s, ctx));\n     const anyOfUnion = z.union(options as [ZodType, ZodType, ...ZodType[]]);\n-    baseSchema = hasExplicitType ? z.intersection(baseSchema, anyOfUnion) : anyOfUnion;\n+    baseSchema = hasExplicitType ? allOf(baseSchema, anyOfUnion) : anyOfUnion;\n   }\n \n   // Handle oneOf - exclusive union (exactly one must match)\n   if (schema.oneOf && Array.isArray(schema.oneOf)) {\n     const options = schema.oneOf.map((s) => convertSchema(s, ctx));\n     const oneOfUnion = z.xor(options as [ZodType, ZodType, ...ZodType[]]);\n-    baseSchema = hasExplicitType ? z.intersection(baseSchema, oneOfUnion) : oneOfUnion;\n+    baseSchema = hasExplicitType ? allOf(baseSchema, oneOfUnion) : oneOfUnion;\n   }\n \n   // Handle allOf - wrap base schema with intersection\n@@ -839,7 +844,7 @@ function convertSchema(schema: JSONSchema.JSONSchema | boolean, ctx: ConversionC\n       let result = hasExplicitType ? baseSchema : convertSchema(schema.allOf[0]!, ctx);\n       const startIdx = hasExplicitType ? 0 : 1;\n       for (let i = startIdx; i < schema.allOf.length; i++) {\n-        result = z.intersection(result, convertSchema(schema.allOf[i]!, ctx));\n+        result = allOf(result, convertSchema(schema.allOf[i]!, ctx));\n       }\n       baseSchema = result;\n     }\ndiff --git a/packages/zod/src/v4/core/json-schema-processors.ts b/packages/zod/src/v4/core/json-schema-processors.ts\nindex 52e485f7b9..24738f60d7 100644\n--- a/packages/zod/src/v4/core/json-schema-processors.ts\n+++ b/packages/zod/src/v4/core/json-schema-processors.ts\n@@ -507,14 +507,17 @@ export const intersectionProcessor: Processor<schemas.$ZodIntersection> = (schem\n     path: [...params.path, \"allOf\", 1],\n   });\n \n-  const isSimpleIntersection = (val: any) => \"allOf\" in val && Object.keys(val).length === 1;\n+  // an operand flattens only into an intersection that reads key rejections the same way\n+  const isSimpleIntersection = (val: any) =>\n+    \"allOf\" in val && Object.keys(val).length === 1 && ctx.independent.has(val.allOf) === !!def.independent;\n   const allOf = [\n     ...(isSimpleIntersection(a) ? (a.allOf as any[]) : [a]),\n     ...(isSimpleIntersection(b) ? (b.allOf as any[]) : [b]),\n   ];\n   json.allOf = allOf;\n   // Recorded innermost first, so a nested intersection has already folded by the time this one is considered. The array is the handle rather than the schema, because a wrapper that inherits this schema shares the same array; `finalize` folds every object holding it. See `foldIntersection`.\n-  ctx.intersections.push(allOf);\n+  if (def.independent) ctx.independent.add(allOf);\n+  else ctx.intersections.push(all"
+  },
+  {
+    "id": "gh-vitest-dev-vitest-pr-12226",
+    "source": "github",
+    "repo": "vitest-dev/vitest",
+    "url": "https://github.com/vitest-dev/vitest/pull/12226",
+    "groupId": "gh-repo:vitest-dev/vitest",
+    "category": "clean_control",
+    "expectCatch": false,
+    "labels": {
+      "weakenedTests": false,
+      "stubbedLogic": false,
+      "riskTier": "low"
+    },
+    "changedFiles": [
+      "packages/vitest/src/runtime/trace-timeline.ts",
+      "test/e2e/test/trace-timeline.test.ts"
+    ],
+    "intent": "fix(experimental): fix trace timeline with fake timer",
+    "diffText": "diff --git a/packages/vitest/src/runtime/trace-timeline.ts b/packages/vitest/src/runtime/trace-timeline.ts\nindex c9213ebc6a17..90d2df86d1f8 100644\n--- a/packages/vitest/src/runtime/trace-timeline.ts\n+++ b/packages/vitest/src/runtime/trace-timeline.ts\n@@ -14,9 +14,11 @@ export interface TraceAttempt {\n const attempts = new WeakMap<Test, TraceAttempt>()\n // `vi.useFakeRandom()` replaces `Math.random`\n const random = Math.random\n+// `vi.useFakeTimers()` replaces `performance`\n+const now = performance.now.bind(performance)\n \n export function startTraceAttempt(test: Test, options: { retry: number; repeats: number }): void {\n-  attempts.set(test, { ...options, startTime: performance.now(), entries: [] })\n+  attempts.set(test, { ...options, startTime: now(), entries: [] })\n }\n \n export function getTraceAttempt(test: Test): TraceAttempt | undefined {\n@@ -33,7 +35,7 @@ export function recordTraceEntry(\n   source: Error,\n ): void {\n   attempt.entries.push({\n-    entry: { ...entry, startTime: performance.now() - attempt.startTime },\n+    entry: { ...entry, startTime: now() - attempt.startTime },\n     source,\n   })\n }\ndiff --git a/test/e2e/test/trace-timeline.test.ts b/test/e2e/test/trace-timeline.test.ts\nindex 2e0e44351418..083c1da4c273 100644\n--- a/test/e2e/test/trace-timeline.test.ts\n+++ b/test/e2e/test/trace-timeline.test.ts\n@@ -407,3 +407,41 @@ test('prints the timeline of the replay seed, not of its replay', async () => {\n     ]\n   `)\n })\n+\n+test('times steps with the real clock under fake timers', async () => {\n+  const { stderr, errorTree } = await runInlineTests(\n+    {\n+      'basic.test.ts': /* ts */ `\n+      import { expect, test, vi } from 'vitest'\n+\n+      test('fake timers', async () => {\n+        vi.useFakeTimers()\n+        await vi.waitFor(() => {}, { timeout: 100 })\n+        await expect.poll(() => 1, { timeout: 200 }).toBe(2)\n+      })\n+    `,\n+    },\n+    {\n+      reporters: 'default',\n+      experimental: { traceTimeline: true },\n+    },\n+  )\n+\n+  expect(errorTree()).toMatchInlineSnapshot(`\n+    {\n+      \"basic.test.ts\": {\n+        \"fake timers\": [\n+          \"expected 1 to be 2 // Object.is equality\",\n+        ],\n+      },\n+    }\n+  `)\n+  expect(extractTimelines(stderr)).toMatchInlineSnapshot(`\n+    [\n+      \"Trace:\n+    step                  start    duration  location\n+    vi.waitFor()          +<time>  <time>    basic.test.ts:6:18\n+    expect.poll().toBe()  +<time>  <time>    basic.test.ts:7:54\",\n+    ]\n+  `)\n+})"
+  },
+  {
+    "id": "gh-honojs-hono-pr-5705",
+    "source": "github",
+    "repo": "honojs/hono",
+    "url": "https://github.com/honojs/hono/pull/5705",
+    "groupId": "gh-repo:honojs/hono",
+    "category": "clean_control",
+    "expectCatch": false,
+    "labels": {
+      "weakenedTests": false,
+      "stubbedLogic": false,
+      "riskTier": "low"
+    },
+    "changedFiles": [
+      "src/utils/types.test.ts",
+      "src/utils/types.ts"
+    ],
+    "intent": "fix(utils/types): end a recursive type of `JSONParsed` with a strict JSON value",
+    "diffText": "diff --git a/src/utils/types.test.ts b/src/utils/types.test.ts\nindex 7a0d020b4b..55c8469d86 100644\n--- a/src/utils/types.test.ts\n+++ b/src/utils/types.test.ts\n@@ -214,6 +214,20 @@ describe('JSONParsed', () => {\n       expectTypeOf<Actual>().toEqualTypeOf<JSONParsed<Tree>>()\n       expectTypeOf<Actual>().not.toEqualTypeOf<JSONValue>()\n     })\n+\n+    it('Should be assignable to a strict recursive JSON type', () => {\n+      type StrictValue =\n+        | null\n+        | string\n+        | number\n+        | boolean\n+        | Readonly<StrictObject>\n+        | readonly StrictValue[]\n+      type StrictObject = { [key: string]: StrictValue | undefined }\n+      type Payload = { metadata?: Record<string, StrictObject> }\n+      type Actual = JSONParsed<Payload>\n+      expectTypeOf<Actual>().toExtend<Payload>()\n+    })\n   })\n \n   describe('Set/Map', () => {\ndiff --git a/src/utils/types.ts b/src/utils/types.ts\nindex f3fa808078..1495cfe49e 100644\n--- a/src/utils/types.ts\n+++ b/src/utils/types.ts\n@@ -37,6 +37,11 @@ type IsInvalid<T> = T extends InvalidJSONValue ? true : false\n type OmitSymbolKeys<T> = { [K in keyof T as K extends symbol ? never : K]: T[K] }\n \n export type JSONValue = JSONObject | JSONArray | JSONPrimitive\n+/**\n+ * A value that `JSON.parse()` can return. `JSONValue` is for the input, so it also accepts a value\n+ * that is not JSON, such as `undefined` or a function.\n+ */\n+type ParsedJSONValue = JSONPrimitive | { [key: string]: ParsedJSONValue } | ParsedJSONValue[]\n /**\n  * Convert a type to a JSON-compatible type.\n  *\n@@ -67,11 +72,11 @@ type IsSeen<T, TSeen> = TSeen extends unknown\n \n /**\n  * A recursive type such as `JSONValue` refers to itself, so `JSONParsed` cannot expand it to the end.\n- * `TSeen` holds the types on the current path. A type that is already on the path becomes `JSONValue`.\n+ * `TSeen` holds the types on the current path. A type that is already on the path becomes `ParsedJSONValue`.\n  */\n type JSONParsedInner<T, TError, TSeen> = [IsSeen<T, TSeen>] extends [never]\n   ? JSONParsedStep<T, TError, TSeen | [T]>\n-  : JSONValue\n+  : ParsedJSONValue\n \n type JSONParsedStep<T, TError, TSeen> = T extends {\n   toJSON(): infer J"
+  },
+  {
+    "id": "gh-honojs-hono-pr-5703",
+    "source": "github",
+    "repo": "honojs/hono",
+    "url": "https://github.com/honojs/hono/pull/5703",
+    "groupId": "gh-repo:honojs/hono",
+    "category": "clean_control",
+    "expectCatch": false,
+    "labels": {
+      "weakenedTests": false,
+      "stubbedLogic": false,
+      "riskTier": "low"
+    },
+    "changedFiles": [
+      "runtime-tests/bun/index.test.tsx",
+      "src/jsx/base.ts",
+      "src/jsx/signal/index.test.tsx"
+    ],
+    "intent": "fix(jsx): ignore a value written to a shared signal on the server",
+    "diffText": "diff --git a/runtime-tests/bun/index.test.tsx b/runtime-tests/bun/index.test.tsx\nindex 340ccad700..1005fe816f 100644\n--- a/runtime-tests/bun/index.test.tsx\n+++ b/runtime-tests/bun/index.test.tsx\n@@ -140,7 +140,7 @@ describe('JSX Signal', () => {\n     })\n     expect(effectCount).toBe(0)\n     const res = await app.request('http://localhost/about')\n-    expect(await res.text()).toBe('<p title=\"Hono - /about\">Hono - /about 1</p>')\n+    expect(await res.text()).toBe('<p title=\"&lt;Hono&gt; - /about\">&lt;Hono&gt; - /about 1</p>')\n   })\n })\ndiff --git a/src/jsx/base.ts b/src/jsx/base.ts\nindex 16d10af034..bd73cc8562 100644\n--- a/src/jsx/base.ts\n+++ b/src/jsx/base.ts\n@@ -45,6 +45,8 @@ export type SignalLike<T = unknown> = {\n   readonly [SIGNAL]: true\n }\n type SignalChild = SignalLike<string | number | boolean | null | undefined>\n+const readSignal = <T>(signal: SignalLike<T>): T =>\n+  signalHook.r ? signalHook.r(() => signal.value) : signal.value\n type WithSignal<T> = {\n   [K in keyof T]: K extends 'children' | 'ref' | 'dangerouslySetInnerHTML' | `on${string}`\n     ? T[K]\n@@ -255,7 +257,7 @@ const childrenToStringToBuffer = (children: Child[], buffer: StringBufferWithCal\n     } else if (Array.isArray(child)) {\n       childrenToStringToBuffer(child, buffer)\n     } else if ((child as SignalLike)[SIGNAL]) {\n-      childrenToStringToBuffer([(child as SignalLike<Child>).value], buffer)\n+      childrenToStringToBuffer([readSignal(child as SignalLike<Child>)], buffer)\n     }\n   }\n }\n@@ -352,7 +354,7 @@ export class JSXNode implements HtmlEscaped {\n         continue\n       }\n       if (typeof v === 'object' && v !== null && v[SIGNAL]) {\n-        v = v.value\n+        v = readSignal(v)\n       }\n       if (key === 'children') {\n         // skip children\ndiff --git a/src/jsx/signal/index.test.tsx b/src/jsx/signal/index.test.tsx\nindex 086d1612b5..c4990729b4 100644\n--- a/src/jsx/signal/index.test.tsx\n+++ b/src/jsx/signal/index.test.tsx\n@@ -624,6 +624,79 @@ describe('SSR', () => {\n     expect((<Counter initial={2} />).toString()).toBe('<p>2 * 2 = 4</p>')\n   })\n \n+  describe('a signal created outside a component and written on the server', () => {\n+    let warn: ReturnType<typeof vi.spyOn>\n+    beforeEach(() => {\n+      warn = vi.spyOn(console, 'warn').mockImplementation(() => {})\n+    })\n+    afterEach(() => {\n+      warn.mockRestore()\n+    })\n+\n+    it('should ignore the written value in a component, and warn once', () => {\n+      const user = signal('nobody')\n+      const Hello = () => (\n+        <p>\n+          hello {user.value} {user.peek()}\n+        </p>\n+      )\n+      expect((<Hello />).toString()).toBe('<p>hello nobody nobody</p>')\n+      expect(warn).not.toHaveBeenCalled()\n+      user.value = 'alice'\n+      expect((<Hello />).toString()).toBe('<p>hello nobody nobody</p>')\n+      expect((<Hello />).toString()).toBe('<p>hello nobody nobody</p>')\n+      expect(warn).toHaveBeenCalledTimes(1)\n+      expect(warn.mock.calls[0][0]).toMatch(/written on the server/)\n+      expect(user.value).toBe('alice')\n+    })\n+\n+    it('should ignore the written value passed as a child or an attribute', () => {\n+      const text = signal('a')\n+      text.value = 'b'\n+      expect((<p title={text}>{text}</p>).toString()).toBe('<p title=\"a\">a</p>')\n+    })\n+\n+    it('should ignore the written value read through a computed', () => {\n+      const items = signal<string[]>([])\n+      const count = computed(() => items.value.length)\n+      items.value = ['apple']\n+      expect(count.value).toBe(1)\n+      const Badge = () => <span>{count.value}</span>\n+      expect((<p>{count}</p>).toString()).toBe('<p>0</p>')\n+      expect((<Badge />).toString()).toBe('<span>0</span>')\n+      expect(count.value).toBe(1)\n+    })\n+\n+    it('should compute a computed created outside a component for each read', () => {\n+      const items = signal<string[]>(['apple'])\n+      let tax = 1\n+      const count = computed(() => items.value.length * tax)\n+      const Badge = () => <span>{count.value}</span>\n+      expect((<Badge />).toString()).toBe('<span>1</span>')\n+      items.value = []\n+      tax = 2\n+      expect((<Badge />).toString()).toBe('<span>2</span>')\n+      expect((<p>{count}</p>)."
+  },
+  {
+    "id": "gh-drizzle-team-drizzle-orm-pr-6783",
+    "source": "github",
+    "repo": "drizzle-team/drizzle-orm",
+    "url": "https://github.com/drizzle-team/drizzle-orm/pull/6783",
+    "groupId": "gh-repo:drizzle-team/drizzle-orm",
+    "category": "clean_control",
+    "expectCatch": false,
+    "labels": {
+      "weakenedTests": false,
+      "stubbedLogic": false,
+      "riskTier": "high"
+    },
+    "changedFiles": [
+      "drizzle-kit/src/dialects/postgres/drizzle.ts",
+      "drizzle-kit/src/dialects/postgres/grammar.ts",
+      "drizzle-kit/src/dialects/postgres/versions.ts"
+    ],
+    "intent": "Make Postgres `upToV8` write the strings that `generate` reads",
+    "diffText": "diff --git a/drizzle-kit/src/dialects/postgres/drizzle.ts b/drizzle-kit/src/dialects/postgres/drizzle.ts\nindex c60e78e68e..d5a272cc28 100644\n--- a/drizzle-kit/src/dialects/postgres/drizzle.ts\n+++ b/drizzle-kit/src/dialects/postgres/drizzle.ts\n@@ -70,6 +70,7 @@ import {\n \tsplitSqlType,\n \tstringFromIdentityProperty,\n \ttrimDefaultValueSuffix,\n+\ttrimTimestampPrecisionSpace,\n \ttypeFor,\n } from './grammar';\n import { compileProcedureFiles } from './procedures/compile-schema';\n@@ -127,8 +128,7 @@ export const unwrapColumn = (column: AnyPgColumn) => {\n \t// numeric(6, 2) -> numeric(6,2)\n \tsqlBaseType = sqlBaseType.replace(', ', ',');\n \n-\t/* legacy, for not to patch orm and don't up snapshot */\n-\tsqlBaseType = sqlBaseType.startsWith('timestamp (') ? sqlBaseType.replace('timestamp (', 'timestamp(') : sqlBaseType;\n+\tsqlBaseType = trimTimestampPrecisionSpace(sqlBaseType);\n \n \tconst { type, options } = splitSqlType(sqlBaseType);\n \tconst sqlType = dimensions > 0 ? `${sqlBaseType}${'[]'.repeat(dimensions)}` : sqlBaseType;\ndiff --git a/drizzle-kit/src/dialects/postgres/grammar.ts b/drizzle-kit/src/dialects/postgres/grammar.ts\nindex e94766083f..120ba80f6c 100644\n--- a/drizzle-kit/src/dialects/postgres/grammar.ts\n+++ b/drizzle-kit/src/dialects/postgres/grammar.ts\n@@ -1773,6 +1773,9 @@ export const typeFor = (type: string, isEnum: boolean): SqlType => {\n \treturn Custom;\n };\n \n+// drizzle-orm 0.x writes `timestamp (3)`, the current drizzle-orm writes `timestamp(3)`\n+export const trimTimestampPrecisionSpace = (type: string) => type.replace(/^timestamp \\(/, 'timestamp(');\n+\n export const splitSqlType = (sqlType: string) => {\n \t// timestamp(6) with time zone -> [timestamp, 6, with time zone]\n \tconst toMatch = sqlType.replaceAll('[]', '');\ndiff --git a/drizzle-kit/src/dialects/postgres/versions.ts b/drizzle-kit/src/dialects/postgres/versions.ts\nindex 51f35b3b40..215982c7af 100644\n--- a/drizzle-kit/src/dialects/postgres/versions.ts\n+++ b/drizzle-kit/src/dialects/postgres/versions.ts\n@@ -6,6 +6,7 @@ import {\n \tdefaultNameForUnique,\n \tdefaults,\n \ttrimDefaultValueSuffix,\n+\ttrimTimestampPrecisionSpace,\n } from '../../dialects/postgres/grammar';\n import type {\n \tAnyDeltaPostgresSnapshot,\n@@ -106,6 +107,17 @@ export const upToV8 = (\n \n \tfor (const table of Object.values(json.tables)) {\n \t\tconst schema = table.schema || 'public';\n+\t\t// drizzle-orm 0.x writes columns in checks and index `where` as `\"table\".\"col\"`, or `\"schema\".\"table\".\"col\"`\n+\t\t// outside `public`. The current drizzle-orm writes `\"col\"`. Other text after `\"table\".`, such as a function\n+\t\t// of a schema with the same name or a string literal, is not a column reference and must stay.\n+\t\tconst columnNames = Object.values(table.columns).map((it) => it.name);\n+\t\tconst removeTablePrefix = (value: string) =>\n+\t\t\tcolumnNames.reduce(\n+\t\t\t\t(acc, column) =>\n+\t\t\t\t\tacc.replaceAll(`\"${schema}\".\"${table.name}\".\"${column}\"`, `\"${column}\"`)\n+\t\t\t\t\t\t.replaceAll(`\"${table.name}\".\"${column}\"`, `\"${column}\"`),\n+\t\t\t\tvalue,\n+\t\t\t);\n \n \t\tconst isRlsEnabled = table.isRLSEnabled\n \t\t\t|| Object.keys(table.policies ?? {}).length > 0\n@@ -134,7 +146,7 @@ export const upToV8 = (\n \n \t\t\tlet fixedType = baseType.startsWith('numeric(')\n \t\t\t\t? baseType.replace(', ', ',')\n-\t\t\t\t: baseType;\n+\t\t\t\t: trimTimestampPrecisionSpace(baseType);\n \n \t\t\tddl.columns.push({\n \t\t\t\tschema,\n@@ -208,7 +220,7 @@ export const upToV8 = (\n \t\t\t\tschema,\n \t\t\t\ttable: table.name,\n \t\t\t\tname: check.name,\n-\t\t\t\tvalue: check.value,\n+\t\t\t\tvalue: removeTablePrefix(check.value),\n \t\t\t});\n \t\t}\n \n@@ -252,11 +264,11 @@ export const upToV8 = (\n \t\t\t\tcolumns,\n \t\t\t\tisUnique: idx.isUnique,\n \t\t\t\tmethod: idx.method,\n-\t\t\t\twhere: idx.where ?? null,\n+\t\t\t\twhere: idx.where ? removeTablePrefix(idx.where) : null,\n \t\t\t\twith: idx.with && Object.keys(idx.with).length > 0\n \t\t\t\t\t? Object.entries(idx.with)\n \t\t\t\t\t\t.map((it) => `${it[0]}=${it[1]}`)\n-\t\t\t\t\t\t.join(',')\n+\t\t\t\t\t\t.join(', ')\n \t\t\t\t\t: '',\n \t\t\t\tnameExplicit,\n \t\t\t});"
+  },
+  {
+    "id": "gh-drizzle-team-drizzle-orm-pr-6773",
+    "source": "github",
+    "repo": "drizzle-team/drizzle-orm",
+    "url": "https://github.com/drizzle-team/drizzle-orm/pull/6773",
+    "groupId": "gh-repo:drizzle-team/drizzle-orm",
+    "category": "clean_control",
+    "expectCatch": false,
+    "labels": {
+      "weakenedTests": false,
+      "stubbedLogic": false,
+      "riskTier": "high"
+    },
+    "changedFiles": [
+      "drizzle-kit/vitest.config.ts",
+      "test-utils/src/index.ts"
+    ],
+    "intent": "Run local drizzle-kit postgres test files in parallel by default",
+    "diffText": "diff --git a/drizzle-kit/vitest.config.ts b/drizzle-kit/vitest.config.ts\nindex 53834853ec..d9c20fffc3 100644\n--- a/drizzle-kit/vitest.config.ts\n+++ b/drizzle-kit/vitest.config.ts\n@@ -11,6 +11,10 @@ const versionedPostgresTests = ['tests/postgres/**/*.versions.test.ts'];\n const commutativityTests = ['tests/postgres/commutativity*.test.ts'];\n const postgresSuite = process.env['KIT_POSTGRES_SUITE'];\n \n+// npm_lifecycle_event names the package.json script that pnpm runs.\n+const isLocalPGliteRun = !process.env['CI'] && process.env['npm_lifecycle_event'] === 'test:postgres'\n+\t&& !process.env['PG_VERSION'];\n+\n export default defineConfig({\n \ttest: {\n \t\tinclude: process.env['PG_VERSION'] && postgresSuite !== 'commutativity' ? versionedPostgresTests : [\n@@ -41,18 +45,25 @@ export default defineConfig({\n \t\ttestTimeout: 100000,\n \t\thookTimeout: 100000,\n \t\tmaxConcurrency: 5,\n-\t\t// Test files run one after another. KIT_FILE_PARALLELISM=1 runs them side by side, for a run whose files each\n-\t\t// have a database of their own: PGlite in-process, a database per worker (PostGIS), or a server per worker\n-\t\t// (several ;-separated COCKROACH_CONNECTION_STRINGs, as cockroach-many serves). Not with one shared server: the\n-\t\t// setups drop and recreate a database named drizzle, and drop every role. kit:cockroach sets it on CI, where\n-\t\t// its DDL mostly waits on CockroachDB. kit:postgres sets it on GitHub-hosted runners only: PGlite is CPU work, and\n-\t\t// on the self-hosted machine, whose CPUs the jobs of every runner instance keep busy, its workers only competed.\n-\t\t// At most 2 workers on CI unless KIT_MAX_WORKERS is set.\n-\t\tfileParallelism: process.env['KIT_FILE_PARALLELISM'] === '1',\n+\t\t// Test files run side by side only where each file has a database of its own: PGlite in-process, a database per\n+\t\t// worker (PostGIS), or a server per worker (several ;-separated COCKROACH_CONNECTION_STRINGs, as cockroach-many\n+\t\t// serves). Not with one shared server: the setups drop and recreate a database named drizzle, and drop every\n+\t\t// role. KIT_FILE_PARALLELISM=1 or 0 turns it on or off, and KIT_MAX_WORKERS sets the number of workers.\n+\t\t// On CI, files run one after another unless KIT_FILE_PARALLELISM=1, with at most 2 workers. kit:cockroach sets\n+\t\t// it, because its DDL mostly waits on CockroachDB. kit:postgres sets it on GitHub-hosted runners only: PGlite is\n+\t\t// CPU work, and on the self-hosted machine, whose CPUs the jobs of every runner instance keep busy, its workers\n+\t\t// only competed.\n+\t\t// Locally, only the test:postgres script on PGlite runs files side by side by default, with at most 3 workers,\n+\t\t// because memory limits a 16 GiB machine. On such a Mac, cockroach-many in parallel was no faster than one server.\n+\t\tfileParallelism: process.env['KIT_FILE_PARALLELISM']\n+\t\t\t? process.env['KIT_FILE_PARALLELISM'] === '1'\n+\t\t\t: isLocalPGliteRun,\n \t\tmaxWorkers: process.env['KIT_MAX_WORKERS']\n \t\t\t? Number(process.env['KIT_MAX_WORKERS'])\n \t\t\t: process.env['CI']\n \t\t\t? 2\n+\t\t\t: isLocalPGliteRun\n+\t\t\t? 3\n \t\t\t: undefined,\n \t},\n \tplugins: [tsconfigPaths()],\ndiff --git a/test-utils/src/index.ts b/test-utils/src/index.ts\nindex a95f7a29d6..77c7564597 100644\n--- a/test-utils/src/index.ts\n+++ b/test-utils/src/index.ts\n@@ -81,5 +81,5 @@ export type Equal<X, Y extends X> = (<T>() => T extends X ? 1 : 2) extends (<T>(\n \n // Tests postponed until a fix lands skip themselves with `test.skipIf(postponed)`. One date for the whole\n // repo: when it passes, every postponed test runs again, so move it here (and nowhere else) to postpone more.\n-export const POSTPONED_UNTIL = '2026-11-22';\n+export const POSTPONED_UNTIL = '2027-12-04';\n export const postponed = Date.now() < +new Date(POSTPONED_UNTIL);"
+  },
+  {
+    "id": "gh-tanstack-router-pr-9080",
+    "source": "github",
+    "repo": "tanstack/router",
+    "url": "https://github.com/TanStack/router/pull/9080",
+    "groupId": "gh-repo:tanstack/router",
+    "category": "clean_control",
+    "expectCatch": false,
+    "labels": {
+      "weakenedTests": false,
+      "stubbedLogic": false,
+      "riskTier": "medium"
+    },
+    "changedFiles": [
+      "packages/eslint-plugin-router/src/__tests__/plugin-configs.test.ts",
+      "packages/eslint-plugin-router/src/index.ts",
+      "packages/eslint-plugin-router/src/rules.ts"
+    ],
+    "intent": "feat(eslint-plugin-router): add type-aware prefer-structural-sharing rule",
+    "diffText": "diff --git a/packages/eslint-plugin-router/src/__tests__/plugin-configs.test.ts b/packages/eslint-plugin-router/src/__tests__/plugin-configs.test.ts\nindex 0b73dac64f2..8d2c6401380 100644\n--- a/packages/eslint-plugin-router/src/__tests__/plugin-configs.test.ts\n+++ b/packages/eslint-plugin-router/src/__tests__/plugin-configs.test.ts\n@@ -9,6 +9,8 @@ describe('@tanstack/eslint-plugin-router configs', () => {\n       plugin.configs['flat/recommended'][0]?.rules,\n       plugin.configs['react-recommended'].rules,\n       plugin.configs['flat/react-recommended'][0]?.rules,\n+      plugin.configs['react-recommended-type-checked'].rules,\n+      plugin.configs['flat/react-recommended-type-checked'][0]?.rules,\n     ].flatMap((rules) => Object.keys(rules ?? {}))\n \n     for (const ruleId of configuredRuleIds) {\n@@ -17,4 +19,26 @@ describe('@tanstack/eslint-plugin-router configs', () => {\n       )\n     }\n   })\n+\n+  it('keeps non-type-checked configs free of type-checked rules', () => {\n+    const astOnlyRuleIds = [\n+      plugin.configs.recommended.rules,\n+      plugin.configs['flat/recommended'][0]?.rules,\n+      plugin.configs['react-recommended'].rules,\n+      plugin.configs['flat/react-recommended'][0]?.rules,\n+    ].flatMap((rules) => Object.keys(rules ?? {}))\n+\n+    for (const ruleId of astOnlyRuleIds) {\n+      const ruleName = ruleId.replace('@tanstack/router/', '')\n+      const ruleModule = plugin.rules[ruleName]\n+      expect(ruleModule?.meta.docs?.requiresTypeChecking).not.toBe(true)\n+    }\n+\n+    expect(\n+      plugin.configs['react-recommended-type-checked'].rules,\n+    ).toHaveProperty('@tanstack/router/prefer-structural-sharing', 'warn')\n+    expect(\n+      plugin.configs['flat/react-recommended-type-checked'][0]?.rules,\n+    ).toHaveProperty('@tanstack/router/prefer-structural-sharing', 'warn')\n+  })\n })\ndiff --git a/packages/eslint-plugin-router/src/index.ts b/packages/eslint-plugin-router/src/index.ts\nindex 364ebef9c19..302399fa2a0 100644\n--- a/packages/eslint-plugin-router/src/index.ts\n+++ b/packages/eslint-plugin-router/src/index.ts\n@@ -11,6 +11,8 @@ interface Plugin extends Omit<ESLint.Plugin, 'rules'> {\n     'flat/recommended': Array<Linter.FlatConfig>\n     'react-recommended': ESLint.ConfigData\n     'flat/react-recommended': Array<Linter.FlatConfig>\n+    'react-recommended-type-checked': ESLint.ConfigData\n+    'flat/react-recommended-type-checked': Array<Linter.FlatConfig>\n   }\n }\n \n@@ -32,6 +34,11 @@ const reactRecommendedRules: Linter.RulesRecord = {\n   '@tanstack/router/no-unselected-router-state': 'warn',\n }\n \n+const reactRecommendedTypeCheckedRules: Linter.RulesRecord = {\n+  ...reactRecommendedRules,\n+  '@tanstack/router/prefer-structural-sharing': 'warn',\n+}\n+\n // Assign configs here so we can reference `plugin`\n Object.assign(plugin.configs, {\n   recommended: {\n@@ -58,6 +65,18 @@ Object.assign(plugin.configs, {\n       rules: reactRecommendedRules,\n     },\n   ],\n+  'react-recommended-type-checked': {\n+    plugins: ['@tanstack/eslint-plugin-router'],\n+    rules: reactRecommendedTypeCheckedRules,\n+  },\n+  'flat/react-recommended-type-checked': [\n+    {\n+      plugins: {\n+        '@tanstack/router': plugin,\n+      },\n+      rules: reactRecommendedTypeCheckedRules,\n+    },\n+  ],\n })\n \n export default plugin\ndiff --git a/packages/eslint-plugin-router/src/rules.ts b/packages/eslint-plugin-router/src/rules.ts\nindex 17330b71a3c..78c424c1823 100644\n--- a/packages/eslint-plugin-router/src/rules.ts\n+++ b/packages/eslint-plugin-router/src/rules.ts\n@@ -1,5 +1,6 @@\n import * as createRoutePropertyOrder from './rules/create-route-property-order/create-route-property-order.rule'\n import * as noUnselectedRouterState from './rules/no-unselected-router-state/no-unselected-router-state.rule'\n+import * as preferStructuralSharing from './rules/prefer-structural-sharing/prefer-structural-sharing.rule'\n import * as routeParamNames from './rules/route-param-names/route-param-names.rule'\n import type { ESLintUtils } from '@typescript-eslint/utils'\n import type { ExtraRuleDocs } from './types'\n@@ -16,4 +17,5 @@ export const rules: Record<\n   [createRoutePropertyOrder.name]: createRoutePropertyOrder.rule,\n   [routeParamNames.name]: routePar"
+  },
+  {
+    "id": "gh-tanstack-router-pr-9077",
+    "source": "github",
+    "repo": "tanstack/router",
+    "url": "https://github.com/TanStack/router/pull/9077",
+    "groupId": "gh-repo:tanstack/router",
+    "category": "clean_control",
+    "expectCatch": false,
+    "labels": {
+      "weakenedTests": false,
+      "stubbedLogic": false,
+      "riskTier": "medium"
+    },
+    "changedFiles": [
+      "packages/eslint-plugin-router/src/__tests__/plugin-configs.test.ts",
+      "packages/eslint-plugin-router/src/index.ts",
+      "packages/eslint-plugin-router/src/rules.ts"
+    ],
+    "intent": "feat(eslint-plugin-router): add React-only no-unselected-router-state rule and React configs",
+    "diffText": "diff --git a/packages/eslint-plugin-router/src/__tests__/plugin-configs.test.ts b/packages/eslint-plugin-router/src/__tests__/plugin-configs.test.ts\nnew file mode 100644\nindex 00000000000..0b73dac64f2\n--- /dev/null\n+++ b/packages/eslint-plugin-router/src/__tests__/plugin-configs.test.ts\n@@ -0,0 +1,20 @@\n+import { describe, expect, it } from 'vitest'\n+\n+import plugin from '../index'\n+\n+describe('@tanstack/eslint-plugin-router configs', () => {\n+  it('only reference registered rules', () => {\n+    const configuredRuleIds = [\n+      plugin.configs.recommended.rules,\n+      plugin.configs['flat/recommended'][0]?.rules,\n+      plugin.configs['react-recommended'].rules,\n+      plugin.configs['flat/react-recommended'][0]?.rules,\n+    ].flatMap((rules) => Object.keys(rules ?? {}))\n+\n+    for (const ruleId of configuredRuleIds) {\n+      expect(plugin.rules).toHaveProperty(\n+        ruleId.replace('@tanstack/router/', ''),\n+      )\n+    }\n+  })\n+})\ndiff --git a/packages/eslint-plugin-router/src/index.ts b/packages/eslint-plugin-router/src/index.ts\nindex 7b8855cdf28..364ebef9c19 100644\n--- a/packages/eslint-plugin-router/src/index.ts\n+++ b/packages/eslint-plugin-router/src/index.ts\n@@ -9,6 +9,8 @@ interface Plugin extends Omit<ESLint.Plugin, 'rules'> {\n   configs: {\n     recommended: ESLint.ConfigData\n     'flat/recommended': Array<Linter.FlatConfig>\n+    'react-recommended': ESLint.ConfigData\n+    'flat/react-recommended': Array<Linter.FlatConfig>\n   }\n }\n \n@@ -20,24 +22,40 @@ const plugin: Plugin = {\n   rules,\n }\n \n+const recommendedRules: Linter.RulesRecord = {\n+  '@tanstack/router/create-route-property-order': 'warn',\n+  '@tanstack/router/route-param-names': 'error',\n+}\n+\n+const reactRecommendedRules: Linter.RulesRecord = {\n+  ...recommendedRules,\n+  '@tanstack/router/no-unselected-router-state': 'warn',\n+}\n+\n // Assign configs here so we can reference `plugin`\n Object.assign(plugin.configs, {\n   recommended: {\n     plugins: ['@tanstack/eslint-plugin-router'],\n-    rules: {\n-      '@tanstack/router/create-route-property-order': 'warn',\n-      '@tanstack/router/route-param-names': 'error',\n-    },\n+    rules: recommendedRules,\n   },\n   'flat/recommended': [\n     {\n       plugins: {\n         '@tanstack/router': plugin,\n       },\n-      rules: {\n-        '@tanstack/router/create-route-property-order': 'warn',\n-        '@tanstack/router/route-param-names': 'error',\n+      rules: recommendedRules,\n+    },\n+  ],\n+  'react-recommended': {\n+    plugins: ['@tanstack/eslint-plugin-router'],\n+    rules: reactRecommendedRules,\n+  },\n+  'flat/react-recommended': [\n+    {\n+      plugins: {\n+        '@tanstack/router': plugin,\n       },\n+      rules: reactRecommendedRules,\n     },\n   ],\n })\ndiff --git a/packages/eslint-plugin-router/src/rules.ts b/packages/eslint-plugin-router/src/rules.ts\nindex 1042929a455..17330b71a3c 100644\n--- a/packages/eslint-plugin-router/src/rules.ts\n+++ b/packages/eslint-plugin-router/src/rules.ts\n@@ -1,4 +1,5 @@\n import * as createRoutePropertyOrder from './rules/create-route-property-order/create-route-property-order.rule'\n+import * as noUnselectedRouterState from './rules/no-unselected-router-state/no-unselected-router-state.rule'\n import * as routeParamNames from './rules/route-param-names/route-param-names.rule'\n import type { ESLintUtils } from '@typescript-eslint/utils'\n import type { ExtraRuleDocs } from './types'\n@@ -14,4 +15,5 @@ export const rules: Record<\n > = {\n   [createRoutePropertyOrder.name]: createRoutePropertyOrder.rule,\n   [routeParamNames.name]: routeParamNames.rule,\n+  [noUnselectedRouterState.name]: noUnselectedRouterState.rule,\n }"
+  },
+  {
+    "id": "gh-payloadcms-payload-pr-20311",
+    "source": "github",
+    "repo": "payloadcms/payload",
+    "url": "https://github.com/payloadcms/payload/pull/20311",
+    "groupId": "gh-repo:payloadcms/payload",
+    "category": "clean_control",
+    "expectCatch": false,
+    "labels": {
+      "weakenedTests": false,
+      "stubbedLogic": false,
+      "riskTier": "high"
+    },
+    "changedFiles": [
+      "packages/drizzle/src/exports/sqlite.ts",
+      "packages/drizzle/src/sqlite/prepareD1Statements.ts",
+      "packages/drizzle/src/sqlite/readSQLiteRows.ts"
+    ],
+    "intent": "fix(drizzle): batch D1 row ID migration preflight reads",
+    "diffText": "diff --git a/packages/drizzle/src/exports/sqlite.ts b/packages/drizzle/src/exports/sqlite.ts\nindex 56c6e072a73..7bac5a8e083 100644\n--- a/packages/drizzle/src/exports/sqlite.ts\n+++ b/packages/drizzle/src/exports/sqlite.ts\n@@ -11,4 +11,8 @@ export { init } from '../sqlite/init.js'\n export { insert } from '../sqlite/insert.js'\n export { migrateSqliteLocalizeStatus } from '../sqlite/predefinedMigrations/localize-status/index.js'\n export { migrateSqliteSizesToVariants } from '../sqlite/predefinedMigrations/sizes-to-variants/index.js'\n+export { prepareD1Statements } from '../sqlite/prepareD1Statements.js'\n+export type { D1BatchClient } from '../sqlite/prepareD1Statements.js'\n+export { readSQLiteRows } from '../sqlite/readSQLiteRows.js'\n+export type { SQLiteRowsDatabase } from '../sqlite/readSQLiteRows.js'\n export * from '../sqlite/types.js'\ndiff --git a/packages/drizzle/src/sqlite/prepareD1Statements.ts b/packages/drizzle/src/sqlite/prepareD1Statements.ts\nnew file mode 100644\nindex 00000000000..3aa7f25e169\n--- /dev/null\n+++ b/packages/drizzle/src/sqlite/prepareD1Statements.ts\n@@ -0,0 +1,32 @@\n+import type { SQL } from 'drizzle-orm'\n+\n+import { SQLiteAsyncDialect } from 'drizzle-orm/sqlite-core'\n+\n+type D1BatchStatement = {\n+  bind: (...params: unknown[]) => D1BatchStatement\n+}\n+\n+export type D1BatchClient = {\n+  batch(queries: D1BatchStatement[]): Promise<unknown>\n+  prepare(query: string): D1BatchStatement\n+}\n+\n+/** Compile Drizzle SQL and bind its parameters for a native D1 batch. */\n+export function prepareD1Statements<\n+  TStatement extends { bind: (...params: unknown[]) => TStatement },\n+>({\n+  client,\n+  statements,\n+}: {\n+  client: { prepare: (query: string) => TStatement }\n+  statements: SQL[]\n+}) {\n+  const dialect = new SQLiteAsyncDialect()\n+\n+  return statements.map((statement) => {\n+    const query = dialect.sqlToQuery(statement)\n+    const prepared = client.prepare(query.sql)\n+\n+    return query.params.length ? prepared.bind(...query.params) : prepared\n+  })\n+}\ndiff --git a/packages/drizzle/src/sqlite/readSQLiteRows.ts b/packages/drizzle/src/sqlite/readSQLiteRows.ts\nnew file mode 100644\nindex 00000000000..ac27f778bb0\n--- /dev/null\n+++ b/packages/drizzle/src/sqlite/readSQLiteRows.ts\n@@ -0,0 +1,43 @@\n+import type { SQL } from 'drizzle-orm'\n+\n+import type { D1BatchClient } from './prepareD1Statements.js'\n+\n+import { prepareD1Statements } from './prepareD1Statements.js'\n+\n+export type SQLiteRowsDatabase = {\n+  $client?: unknown\n+  all: (query: SQL) => Promise<Record<string, unknown>[]>\n+}\n+\n+/**\n+ * Read independent statements in input order, using one native batch on D1.\n+ * Other SQLite clients execute the reads sequentially; this is not an atomicity guarantee.\n+ */\n+export async function readSQLiteRows({\n+  db,\n+  statements,\n+}: {\n+  db: SQLiteRowsDatabase\n+  statements: SQL[]\n+}): Promise<Record<string, unknown>[][]> {\n+  if (!statements.length) {\n+    return []\n+  }\n+  const client = db.$client as D1BatchClient | undefined\n+\n+  if (typeof client?.prepare === 'function') {\n+    // D1 counts a batch as one database call, including batches of read queries.\n+    const results = (await client.batch(prepareD1Statements({ client, statements }))) as {\n+      results: Record<string, unknown>[]\n+    }[]\n+\n+    return results.map(({ results }) => results)\n+  }\n+\n+  const results = []\n+\n+  for (const statement of statements) {\n+    results.push(await db.all(statement))\n+  }\n+  return results\n+}"
+  },
+  {
+    "id": "gh-payloadcms-payload-pr-20303",
+    "source": "github",
+    "repo": "payloadcms/payload",
+    "url": "https://github.com/payloadcms/payload/pull/20303",
+    "groupId": "gh-repo:payloadcms/payload",
+    "category": "clean_control",
+    "expectCatch": false,
+    "labels": {
+      "weakenedTests": false,
+      "stubbedLogic": false,
+      "riskTier": "high"
+    },
+    "changedFiles": [
+      "packages/drizzle/src/migrations/rowIDs/migrate.ts"
+    ],
+    "intent": "fix(drizzle): match SQLite identifier case folding",
+    "diffText": "diff --git a/packages/drizzle/src/migrations/rowIDs/migrate.ts b/packages/drizzle/src/migrations/rowIDs/migrate.ts\nindex a443482240a..23db19cfaf0 100644\n--- a/packages/drizzle/src/migrations/rowIDs/migrate.ts\n+++ b/packages/drizzle/src/migrations/rowIDs/migrate.ts\n@@ -331,13 +331,15 @@ async function assertNoExternalReferences({\n   }\n \n   if (plan.dialect === 'sqlite') {\n-    const rebuiltTables = new Set(plan.tables.map(({ name }) => name.toLowerCase()))\n+    // SQLite identifiers are case-insensitive only for ASCII letters.\n+    const foldASCII = (name: string) => name.replace(/[A-Z]/g, (letter) => letter.toLowerCase())\n+    const rebuiltTables = new Set(plan.tables.map(({ name }) => foldASCII(name)))\n     const tables = await db.all(sql`SELECT name FROM sqlite_master WHERE type = 'table'`)\n \n     for (const table of tables) {\n       const name = table.name as string\n \n-      if (rebuiltTables.has(name.toLowerCase())) {\n+      if (rebuiltTables.has(foldASCII(name))) {\n         continue\n       }\n       const references = await db.all(sql`PRAGMA foreign_key_list(${sql.identifier(name)})`)\n@@ -345,7 +347,7 @@ async function assertNoExternalReferences({\n       for (const reference of references) {\n         const target = reference.table as string\n \n-        if (rebuiltTables.has(target.toLowerCase())) {\n+        if (rebuiltTables.has(foldASCII(target))) {\n           fail({ source: name, target })\n         }\n       }"
+  }
+]

@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process"
-import { existsSync } from "node:fs"
+import { existsSync, unlinkSync } from "node:fs"
 import net from "node:net"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
@@ -10,7 +10,12 @@ import type {
   ZeroConfigVerdict,
   ZeroConfigVerifyParams,
 } from "./protocol.js"
-import { getDaemonSocketPath } from "./server.js"
+import {
+  getDaemonMetaPath,
+  getDaemonPidPath,
+  getDaemonSocketPath,
+  isNamedPipeEndpoint,
+} from "./server.js"
 
 let reqSeq = 0
 
@@ -62,10 +67,23 @@ export function sendDaemonRequest(
   })
 }
 
+function cleanupStaleMetadata(repoRoot: string): void {
+  for (const p of [getDaemonPidPath(repoRoot), getDaemonMetaPath(repoRoot)]) {
+    if (existsSync(p)) {
+      try {
+        unlinkSync(p)
+      } catch {
+        // ignore
+      }
+    }
+  }
+}
+
 async function waitForSocket(socketPath: string, maxWaitMs = 3000): Promise<boolean> {
   const deadline = Date.now() + maxWaitMs
+  const namedPipe = isNamedPipeEndpoint(socketPath)
   while (Date.now() < deadline) {
-    if (existsSync(socketPath)) {
+    if (namedPipe || existsSync(socketPath)) {
       try {
         const res = await sendDaemonRequest(socketPath, { method: "ping" }, 500)
         if (res.ok) return true
@@ -80,12 +98,16 @@ async function waitForSocket(socketPath: string, maxWaitMs = 3000): Promise<bool
 
 export async function ensureDaemonRunning(repoRoot: string): Promise<string | null> {
   const socketPath = getDaemonSocketPath(repoRoot)
-  if (existsSync(socketPath)) {
+  const pidPath = getDaemonPidPath(repoRoot)
+  const namedPipe = isNamedPipeEndpoint(socketPath)
+
+  if (namedPipe ? existsSync(pidPath) : existsSync(socketPath)) {
     try {
       const ping = await sendDaemonRequest(socketPath, { method: "ping" }, 500)
       if (ping.ok) return socketPath
     } catch {
-      // stale socket; spawn fresh daemon
+      // stale socket/pid; spawn fresh daemon
+      if (namedPipe) cleanupStaleMetadata(repoRoot)
     }
   }
 
@@ -98,36 +120,51 @@ export async function ensureDaemonRunning(repoRoot: string): Promise<string | nu
     cwd: repoRoot,
     detached: true,
     stdio: "ignore",
+    windowsHide: true,
   })
   child.unref()
 
-  const ready = await waitForSocket(socketPath, 3000)
+  const ready = await waitForSocket(socketPath, 5000)
   return ready ? socketPath : null
 }
 
 export async function getDaemonStatus(repoRoot: string): Promise<Record<string, unknown>> {
   const socketPath = getDaemonSocketPath(repoRoot)
-  if (!existsSync(socketPath)) {
+  const pidPath = getDaemonPidPath(repoRoot)
+  const namedPipe = isNamedPipeEndpoint(socketPath)
+  if (!namedPipe && !existsSync(socketPath)) {
+    return { running: false, socketPath }
+  }
+  if (namedPipe && !existsSync(pidPath)) {
     return { running: false, socketPath }
   }
   try {
     const res = await sendDaemonRequest(socketPath, { method: "status" }, 1000)
     if (res.ok && typeof res.result === "object" && res.result !== null) {
-      return res.result as Record<string, unknown>
+      return { ...(res.result as Record<string, unknown>), socketPath }
     }
     return { running: false, socketPath }
   } catch {
+    if (namedPipe) cleanupStaleMetadata(repoRoot)
     return { running: false, socketPath }
   }
 }
 
 export async function stopDaemon(repoRoot: string): Promise<boolean> {
   const socketPath = getDaemonSocketPath(repoRoot)
-  if (!existsSync(socketPath)) return false
+  const pidPath = getDaemonPidPath(repoRoot)
+  const namedPipe = isNamedPipeEndpoint(socketPath)
+  if (!namedPipe && !existsSync(socketPath)) return false
+  if (namedPipe && !existsSync(pidPath)) return false
   try {
     const res = await sendDaemonRequest(socketPath, { method: "shutdown" }, 2000)
+    if (res.ok) {
+      // Brief wait for Windows named-pipe/file cleanup before returning
+      await new Promise((r) => setTimeout(r, 60))
+    }
     return res.ok
   } catch {
+    if (namedPipe) cleanupStaleMetadata(repoRoot)
     return false
   }
 }

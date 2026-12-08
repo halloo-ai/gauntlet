@@ -1,12 +1,15 @@
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { sendDaemonRequest } from "../src/daemon/client.js"
-import { startGauntletDaemon } from "../src/daemon/server.js"
+import type { DaemonRequest } from "../src/daemon/protocol.js"
+import { getDaemonStatus, sendDaemonRequest } from "../src/daemon/client.js"
+import { isNamedPipeEndpoint, startGauntletDaemon } from "../src/daemon/server.js"
 import { IncrementalTsService } from "../src/daemon/ts-service.js"
 import { installAgentHooks } from "../src/hooks.js"
 import { handleMcpRequest } from "../src/mcp.js"
+import { runZeroConfigVerify } from "../src/zero-config.js"
 
 describe("Gauntlet v2 Daemon, Incremental TS, Hooks & MCP", () => {
   it("runs incremental TypeScript checks on changed files and clears after fix", () => {
@@ -33,11 +36,15 @@ describe("Gauntlet v2 Daemon, Incremental TS, Hooks & MCP", () => {
     }
   })
 
-  it("starts warm Unix-socket daemon, serves ping/status, and shuts down cleanly", async () => {
+  it("starts warm daemon (Unix socket or Windows named pipe), serves ping/status/verify, and shuts down cleanly", async () => {
     const tmpDir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-v2-daemon-"))
     try {
       const daemon = await startGauntletDaemon(tmpDir, { idleTimeoutMs: 60_000 })
-      expect(existsSync(daemon.socketPath)).toBe(true)
+      if (process.platform === "win32") {
+        expect(isNamedPipeEndpoint(daemon.socketPath)).toBe(true)
+      } else {
+        expect(existsSync(daemon.socketPath)).toBe(true)
+      }
 
       const ping = await sendDaemonRequest(daemon.socketPath, { method: "ping" })
       expect(ping.ok).toBe(true)
@@ -48,8 +55,79 @@ describe("Gauntlet v2 Daemon, Incremental TS, Hooks & MCP", () => {
         expect((status.result as { running: boolean }).running).toBe(true)
       }
 
+      // Verify warm state persists across two RPC verify turns
+      execFileSync("git", ["init", "-q"], { cwd: tmpDir })
+      execFileSync("git", ["config", "user.email", "daemon@gauntlet.dev"], { cwd: tmpDir })
+      execFileSync("git", ["config", "user.name", "Gauntlet Daemon Test"], { cwd: tmpDir })
+      symlinkSync(
+        path.resolve(__dirname, "../node_modules"),
+        path.join(tmpDir, "node_modules"),
+        process.platform === "win32" ? "junction" : "dir"
+      )
+      writeFileSync(path.join(tmpDir, ".gitignore"), "node_modules\n.gauntlet\n", "utf8")
+      mkdirSync(path.join(tmpDir, "src"), { recursive: true })
+      mkdirSync(path.join(tmpDir, "tests"), { recursive: true })
+      writeFileSync(path.join(tmpDir, "src/add.ts"), "export const add = (a: number, b: number) => a + b\n", "utf8")
+      writeFileSync(
+        path.join(tmpDir, "tests/add.test.ts"),
+        `import { expect, it } from "vitest"\nimport { add } from "../src/add"\nit("adds", () => { expect(add(1, 2)).toBe(3) })\n`,
+        "utf8"
+      )
+      execFileSync("git", ["add", "."], { cwd: tmpDir })
+      execFileSync("git", ["commit", "-q", "-m", "base"], { cwd: tmpDir })
+      writeFileSync(path.join(tmpDir, "src/add.ts"), "export const add = (a: number, b: number) => a + b + 0\n", "utf8")
+
+      const verifyParams = {
+        repoRoot: tmpDir,
+        diffRef: "HEAD",
+        loop: "inner" as const,
+        budgetTokens: 1200,
+        runMutation: false,
+        mutationThreshold: 0.8,
+        runJudge: false,
+      }
+      const coldRes = await sendDaemonRequest(
+        daemon.socketPath,
+        { method: "verify", params: verifyParams } as Omit<DaemonRequest, "id">
+      )
+      expect(coldRes.ok).toBe(true)
+      if (coldRes.ok) {
+        expect((coldRes.result as { warm: boolean; status: string }).status).toBe("PASS")
+      }
+
+      const warmRes = await sendDaemonRequest(
+        daemon.socketPath,
+        { method: "verify", params: verifyParams } as Omit<DaemonRequest, "id">
+      )
+      expect(warmRes.ok).toBe(true)
+      if (warmRes.ok) {
+        expect((warmRes.result as { warm: boolean; status: string }).warm).toBe(true)
+      }
+
+      // Server-side production files reading process.env.*_API_KEY must NOT trigger test anti-cheat
+      writeFileSync(
+        path.join(tmpDir, "src/add.ts"),
+        `export const apiKey = process.env.STRIPE_API_KEY ?? ""\nexport const add = (a: number, b: number) => a + b\n`,
+        "utf8"
+      )
+      const serverEnvVerdict = await runZeroConfigVerify({
+        repoRoot: tmpDir,
+        diffRef: "HEAD",
+        loop: "inner",
+        budgetTokens: 1200,
+        runMutation: false,
+        mutationThreshold: 0.8,
+        runJudge: false,
+      })
+      expect(serverEnvVerdict.failures.some((f) => f.kind === "ANTI_CHEAT")).toBe(false)
+
       await daemon.close()
-      expect(existsSync(daemon.socketPath)).toBe(false)
+      if (!isNamedPipeEndpoint(daemon.socketPath)) {
+        expect(existsSync(daemon.socketPath)).toBe(false)
+      }
+      await expect(sendDaemonRequest(daemon.socketPath, { method: "ping" }, 500)).rejects.toThrow()
+      const afterStatus = await getDaemonStatus(tmpDir)
+      expect(afterStatus.running).toBe(false)
     } finally {
       rmSync(tmpDir, { recursive: true, force: true })
     }

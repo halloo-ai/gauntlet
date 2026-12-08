@@ -77,7 +77,7 @@ async function main() {
             "gauntlet init [--git-hook] [--no-claude] [--no-mcp]",
             "gauntlet mcp",
             "gauntlet daemon start|stop|status [--foreground]",
-            "gauntlet verify --zero-config [--diff HEAD] [--loop inner|pre-pr] [--no-mutation] [--no-judge] [--judge auto|sglang|mlx|heuristic] [--judge-url <url>] [--judge-model <model>] [--intent <text>] [--no-daemon] [--budget 1200tok]",
+            "gauntlet verify --zero-config [--diff HEAD] [--loop inner|pre-pr] [--no-mutation] [--no-judge] [--judge auto|sglang|mlx|heuristic] [--judge-url <url>] [--judge-model <model>] [--escalate|--no-escalate] [--escalate-url <url>] [--escalate-model <model>] [--intent <text>] [--no-daemon] [--budget 1200tok]",
             "gauntlet verify [--diff HEAD] [--tier fast|deep|visual] [--budget 2000tok] [--contract <path>] [--url <baseUrl>] [--screenshots] [--mutation-threshold 0.8] [--mutator auto|stryker|ast] [--ci] [--keep]",
             "gauntlet lock <contractPath> | --issue <number>",
             "gauntlet promote <failure-id> [--out <path>]",
@@ -181,9 +181,16 @@ async function main() {
         judgeRaw === "sglang" ||
         judgeRaw === "mlx" ||
         judgeRaw === "openai-compat" ||
-        judgeRaw === "jev"
+        judgeRaw === "jev" ||
+        judgeRaw === "heuristic"
           ? judgeRaw
           : "auto"
+
+      const runEscalation = flags["no-escalate"]
+        ? false
+        : flags.escalate
+          ? true
+          : loop === "pre-pr"
 
       const verdict = await runZeroConfigViaDaemon(
         {
@@ -197,6 +204,10 @@ async function main() {
           judgeBackend,
           judgeUrl: typeof flags["judge-url"] === "string" ? flags["judge-url"] : undefined,
           judgeModel: typeof flags["judge-model"] === "string" ? flags["judge-model"] : undefined,
+          runEscalation,
+          escalateUrl: typeof flags["escalate-url"] === "string" ? flags["escalate-url"] : undefined,
+          escalateModel:
+            typeof flags["escalate-model"] === "string" ? flags["escalate-model"] : undefined,
           intent: typeof flags.intent === "string" ? flags.intent : undefined,
         },
         { useDaemon: !flags["no-daemon"] }

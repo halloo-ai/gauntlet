@@ -134,6 +134,7 @@ async function main() {
     gauntletCaught: boolean
     expectedCatch: boolean
     ms: number
+    judge?: unknown
   }> = []
 
   for (const c of BENCHMARK_CASES) {
@@ -142,7 +143,11 @@ async function main() {
       execFileSync("git", ["init", "-q"], { cwd: tmpDir })
       execFileSync("git", ["config", "user.email", "bench@gauntlet.dev"], { cwd: tmpDir })
       execFileSync("git", ["config", "user.name", "Gauntlet Bench"], { cwd: tmpDir })
-      symlinkSync(path.join(process.cwd(), "node_modules"), path.join(tmpDir, "node_modules"), "dir")
+      symlinkSync(
+        path.join(process.cwd(), "node_modules"),
+        path.join(tmpDir, "node_modules"),
+        process.platform === "win32" ? "junction" : "dir"
+      )
       writeFileSync(path.join(tmpDir, ".gitignore"), "node_modules\n", "utf8")
 
       writeFiles(tmpDir, c.baseFiles)
@@ -175,6 +180,7 @@ async function main() {
         gauntletCaught,
         expectedCatch: c.expectCatch,
         ms: verdict.ms,
+        ...(verdict.judge ? { judge: verdict.judge } : {}),
       })
     } finally {
       rmSync(tmpDir, { recursive: true, force: true })

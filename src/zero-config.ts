@@ -12,12 +12,14 @@ import { IncrementalTsService } from "./daemon/ts-service.js"
 import { findAffectedTestFiles, WarmVitestPool } from "./daemon/vitest-pool.js"
 import { collectGitDiff } from "./diff-scope.js"
 import { runDiffJudgeGates } from "./judge/engine.js"
-import { runTernaryMutationGate } from "./mutator/runner.js"
+import { runLoop2Escalation } from "./judge/escalate.js"
+import { runTernaryMutationGate, type WarmMutatorPool } from "./mutator/runner.js"
 import { estimateTokens } from "./verdict.js"
 
 export interface ZeroConfigServices {
   tsService?: IncrementalTsService
   vitestPool?: WarmVitestPool
+  mutatorPool?: WarmMutatorPool
 }
 
 function getUnifiedDiffText(repoRoot: string, baseRef: string): string {
@@ -101,9 +103,13 @@ export async function runZeroConfigVerify(
       })
     }
 
-    // 2. Static AST anti-cheat scan on changed TS/TSX files
+    // 2. Static AST anti-cheat scan on changed test & contract files
+    // (Server-side src/ files legitimately read process.env.*_API_KEY / DATABASE_URL;
+    // client-bundle secret leaks in src/ are caught by System-One + Loop 2 AppSec.)
+    const testOrContractRe = /(^|\/)(tests?|__tests__)\/|\.(test|spec|contract)\.(ts|tsx|mts|cts)$/i
     for (const rel of changedFiles) {
       if (!/\.(ts|tsx|mts|cts)$/i.test(rel)) continue
+      if (!testOrContractRe.test(rel)) continue
       const abs = path.resolve(repoRoot, rel)
       if (!existsSync(abs)) continue
       const violations = scanFileForAntiCheat(repoRoot, rel, params.loop === "pre-pr" ? "deep" : "fast", {
@@ -123,7 +129,9 @@ export async function runZeroConfigVerify(
 
     // 3. System-One Judge (runs in parallel with affected Vitest tests)
     const affectedTests = findAffectedTestFiles(repoRoot, changedFiles)
-    const diffText = params.runJudge ? getUnifiedDiffText(repoRoot, params.diffRef) : ""
+    const shouldRunEscalation = params.runEscalation ?? params.loop === "pre-pr"
+    const diffText =
+      params.runJudge || shouldRunEscalation ? getUnifiedDiffText(repoRoot, params.diffRef) : ""
 
     const [vitestRes, judgeRes] = await Promise.all([
       vitestPool.runTests(affectedTests, changedFiles),
@@ -173,6 +181,7 @@ export async function runZeroConfigVerify(
         changedHunks: hunks,
         testRelPaths: affectedTests,
         maxMutants: params.loop === "pre-pr" ? 30 : 15,
+        mutatorPool: services.mutatorPool,
       })
       if (mutRes.total > 0) {
         mutationScore = mutRes.score
@@ -193,7 +202,36 @@ export async function runZeroConfigVerify(
       }
     }
 
-    const escalated = Boolean(judgeRes?.summary.escalated)
+    let escalated = Boolean(judgeRes?.summary.escalated)
+    let escalationSummary: ZeroConfigVerdict["escalation"] | undefined
+
+    // 5. Loop 2 CoT AppSec Escalation (when System-One escalates and pre-pr or explicit --escalate is enabled)
+    if (escalated && shouldRunEscalation && diffText) {
+      const escRes = await runLoop2Escalation({
+        diffText,
+        changedFiles,
+        intent: params.intent,
+        escalationReason: judgeRes?.summary.escalation_reason,
+        config: {
+          backend:
+            params.judgeBackend === "heuristic"
+              ? "heuristic"
+              : params.judgeBackend === "openai-compat"
+                ? "openai-compat"
+                : params.judgeBackend === "sglang"
+                  ? "sglang"
+                  : "auto",
+          url: params.escalateUrl ?? params.judgeUrl,
+          model: params.escalateModel ?? params.judgeModel,
+        },
+      })
+      escalationSummary = escRes.summary
+      failures.push(...escRes.failures)
+      if (escRes.summary.cleared && escRes.failures.length === 0) {
+        escalated = false
+      }
+    }
+
     const hasHardFailure = failures.length > 0
     const status: ZeroConfigVerdict["status"] = hasHardFailure
       ? "FAIL"
@@ -217,6 +255,7 @@ export async function runZeroConfigVerify(
       ...(mutantsKilled !== undefined ? { mutants_killed: mutantsKilled } : {}),
       ...(mutantsTotal !== undefined ? { mutants_total: mutantsTotal } : {}),
       ...(judgeRes ? { judge: judgeRes.summary } : {}),
+      ...(escalationSummary ? { escalation: escalationSummary } : {}),
       escalated,
       next_action: nextAction,
       ms: Math.round(performance.now() - start),

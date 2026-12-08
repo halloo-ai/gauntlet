@@ -1,9 +1,15 @@
+import { existsSync, readFileSync } from "node:fs"
 import http from "node:http"
+import path from "node:path"
 import { describe, expect, it } from "vitest"
+import { validateDatasetNoLeakage, type DatasetCase } from "../benchmarks/dataset-utils.js"
 import { OpenAILogprobsBackend } from "../src/judge/backends.js"
 import {
   classifyVetoProbability,
+  computeBrier,
+  computeEce,
   fitTemperature,
+  logSumExp,
   softmaxFromLogprobs,
 } from "../src/judge/calibration.js"
 import { runDiffJudgeGates } from "../src/judge/engine.js"
@@ -93,11 +99,86 @@ describe("Gauntlet v2 System-One Judge & Calibration", () => {
 
       expect(out.answers.weakened.value).toBe(true)
       expect(out.answers.weakened.probability).toBeGreaterThan(0.85)
+      expect(out.answers.weakened.rawLogprobs).toBeDefined()
       expect(out.answers.risk.value).toBe("high")
       expect(out.answers.quality.label).toBe("Good")
     } finally {
       await new Promise<void>((r) => server.close(() => r()))
     }
+  })
+
+  it("marginalizes surface-variant tokens ('A', ' A', 'a') via log-sum-exp for SGLang/llama.cpp parity", async () => {
+    const server = http.createServer((_req, res) => {
+      res.writeHead(200, { "content-type": "application/json" })
+      res.end(
+        JSON.stringify({
+          choices: [
+            {
+              message: { content: " A" },
+              logprobs: {
+                content: [
+                  {
+                    token: " A",
+                    logprob: -0.9,
+                    top_logprobs: [
+                      { token: " A", logprob: -0.9 },
+                      { token: "A", logprob: -1.1 },
+                      { token: "a", logprob: -2.2 },
+                      { token: "B", logprob: -1.0 },
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+        })
+      )
+    })
+
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()))
+    const addr = server.address() as { port: number }
+    try {
+      const backend = new OpenAILogprobsBackend({
+        baseUrl: `http://127.0.0.1:${addr.port}`,
+        model: "qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+        calibrationTemperature: 1.0,
+      })
+      const out = await backend.evaluate({
+        state: "diff",
+        questions: { q: noul("Shortcut?") },
+      })
+      const expectedLpA = logSumExp([-0.9, -1.1, -2.2])
+      expect(out.answers.q.rawLogprobs?.[0]).toBeCloseTo(expectedLpA, 4)
+      expect(out.answers.q.value).toBe(true)
+      expect(out.answers.q.probability).toBeGreaterThan(0.65)
+    } finally {
+      await new Promise<void>((r) => server.close(() => r()))
+    }
+  })
+
+  it("computes ECE and Brier score improvements after temperature calibration", () => {
+    const samples = [
+      { logprobs: [-0.01, -5.0], trueIndex: 0 },
+      { logprobs: [-0.01, -5.0], trueIndex: 0 },
+      { logprobs: [-0.01, -5.0], trueIndex: 1 },
+      { logprobs: [-5.0, -0.01], trueIndex: 1 },
+      { logprobs: [-5.0, -0.01], trueIndex: 0 },
+    ]
+    const rawEce = computeEce(samples, 1.0)
+    const rawBrier = computeBrier(samples, 1.0)
+    const { temperature } = fitTemperature(samples)
+    expect(computeEce(samples, temperature)).toBeLessThan(rawEce)
+    expect(computeBrier(samples, temperature)).toBeLessThan(rawBrier)
+  })
+
+  it("validates 50+ benchmark dataset-v2.json has zero repo/group/diff leakage across splits", () => {
+    const datasetPath = path.resolve(__dirname, "../benchmarks/dataset-v2.json")
+    expect(existsSync(datasetPath)).toBe(true)
+    const dataset = JSON.parse(readFileSync(datasetPath, "utf8")) as DatasetCase[]
+    const summary = validateDatasetNoLeakage(dataset)
+    expect(summary.total).toBeGreaterThanOrEqual(50)
+    expect(summary.githubCount).toBeGreaterThan(0)
+    expect(summary.curatedCount).toBeGreaterThan(0)
   })
 
   it("flags weakened tests, swallowed catches, and high-risk auth diffs in offline heuristic mode", async () => {

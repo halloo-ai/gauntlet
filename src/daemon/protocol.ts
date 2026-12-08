@@ -5,6 +5,7 @@ export type ZeroConfigFailureKind =
   | "SURVIVING_MUTANT"
   | "AGENT_SHORTCUT"
   | "ESCALATION_REQUIRED"
+  | "SECURITY_FINDING"
 
 export interface ZeroConfigFailure {
   id: string
@@ -27,6 +28,15 @@ export interface JudgeGateSummary {
   escalation_reason?: string
 }
 
+export interface Loop2EscalationSummary {
+  backend: string
+  ms: number
+  verdict: "PASS" | "FAIL" | "NEEDS_HUMAN_REVIEW"
+  cleared: boolean
+  findings_count: number
+  reasoning_summary: string
+}
+
 export interface ZeroConfigVerdict {
   status: "PASS" | "FAIL" | "ESCALATE"
   loop: "inner" | "pre-pr"
@@ -37,6 +47,7 @@ export interface ZeroConfigVerdict {
   mutants_killed?: number
   mutants_total?: number
   judge?: JudgeGateSummary
+  escalation?: Loop2EscalationSummary
   escalated: boolean
   truncated_failures?: number
   next_action: "NONE" | "FIX_CODE_AND_RERUN" | "RUN_PRE_PR_ESCALATION"
@@ -52,9 +63,12 @@ export interface ZeroConfigVerifyParams {
   runMutation: boolean
   mutationThreshold: number
   runJudge: boolean
-  judgeBackend?: "sglang" | "mlx" | "openai-compat" | "jev" | "auto"
+  judgeBackend?: "sglang" | "mlx" | "openai-compat" | "jev" | "heuristic" | "auto"
   judgeUrl?: string
   judgeModel?: string
+  runEscalation?: boolean
+  escalateUrl?: string
+  escalateModel?: string
   intent?: string
   includeFiles?: string[]
 }

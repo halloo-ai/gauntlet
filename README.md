@@ -23,6 +23,33 @@ Jest, Vitest, and pytest were designed for humans who write tests once and maint
 
 ---
 
+## Gauntlet v2: Zero-Config Mode, Warm Daemon & Calibrated Judge
+
+Gauntlet v2 works on **any TypeScript / Next.js repo with zero `.contract.ts` files required**:
+
+1. **Zero-Config Hook & MCP Setup:**
+   ```bash
+   npx gauntlet init
+   ```
+   Installs a Claude Code `Stop` hook (`.claude/settings.json`) and project MCP server (`.mcp.json` exposing `verify_diff`, `verify_pre_pr`, `lock_contract`, `daemon_status`).
+2. **Warm Cross-OS Verification Daemon (`src/daemon/`):**
+   Keeps `IncrementalTsService`, `WarmVitestPool`, and `WarmMutatorPool` (in-memory safe inline-ternary mutant switcher with loop-iteration guards) hot across agent turns via a Unix socket (`.gauntlet/daemon.sock` on macOS/Linux) or named pipe (`\\.\pipe\gauntlet-<hash>` on Windows).
+3. **Veto-Only System-One Judge + Loop 2 CoT AppSec Escalation (`src/judge/`):**
+   - **System-One (`noul` / `choice` / `score`):** Single-forward-pass calibrated logprobs only **veto** agent shortcuts (weakened tests, swallowed catches, stubs) or **escalate** high-risk diffs—deterministic execution stays ground truth.
+   - **Local GPU / MLX / Offline:** Run on Windows CUDA (`scripts/start-gpu-judge.ps1` with `llama-server` + `Qwen2.5-Coder-7B-Instruct-Q4_K_M`, ~5.85 GB VRAM on RTX 3060 Ti, `p50 = 219ms`), Docker SGLang, Apple Silicon MLX (`python/gauntlet_mlx_judge.py`), or zero-dependency `HeuristicJudgeBackend`.
+   - **Loop 2 CoT (`--loop pre-pr` / `--escalate`):** Audits `idor_rbac`, `multi_tenant_isolation`, `nextjs_ssr_edge_leak`, and `payments_billing` sinks (`src/judge/escalate.ts`).
+   - **Calibrated on 57 real & curated TS diffs** (leak-free 30/27 split, `T = 0.36`, `vetoThreshold = 0.80`, `escalateLow = 0.25`): `0/11` holdout false vetoes, `0/11` end-to-end false positives, `16/16` System-One catch rate ([CALIBRATION_REPORT.md](./benchmarks/CALIBRATION_REPORT.md)).
+
+```bash
+# Inner loop (Claude Code Stop hook)
+npx gauntlet verify --zero-config --diff HEAD --budget 1200tok
+
+# Pre-PR loop with Loop 2 AppSec CoT escalation
+npx gauntlet verify --zero-config --loop pre-pr --diff origin/main --budget 1800tok
+```
+
+---
+
 ## Core Principles
 
 | Principle | What it means in practice | Failure it fixes |

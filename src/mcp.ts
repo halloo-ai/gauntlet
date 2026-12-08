@@ -28,6 +28,7 @@ const MCP_TOOLS = [
         diffRef: { type: "string", description: "Git base ref (default HEAD)" },
         runMutation: { type: "boolean", description: "Run fast ternary mutation gate on changed lines (default true)" },
         runJudge: { type: "boolean", description: "Run System-One anti-cheat & risk router (default true)" },
+        runEscalation: { type: "boolean", description: "Run Loop 2 AppSec CoT escalation when System-One escalates (default false for inner loop)" },
         intent: { type: "string", description: "Short description of the intended change" },
         budgetTokens: { type: "number", description: "Max output tokens (default 1200)" },
       },
@@ -111,6 +112,7 @@ export async function handleMcpRequest(
           runMutation: args.runMutation !== false,
           mutationThreshold: 0.8,
           runJudge: args.runJudge !== false,
+          runEscalation: typeof args.runEscalation === "boolean" ? args.runEscalation : isPrePr,
           intent: typeof args.intent === "string" ? args.intent : undefined,
         })
         return {

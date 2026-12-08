@@ -39,12 +39,14 @@ export interface NoulAnswer {
   value: boolean
   probability: number
   rawProbability: number
+  rawLogprobs?: number[]
 }
 
 export interface ChoiceAnswer<K extends string> {
   value: K
   probability: number
   probabilities: Record<K, number>
+  rawLogprobs?: number[]
 }
 
 export interface ScoreAnswer<L extends readonly string[]> {
@@ -52,6 +54,7 @@ export interface ScoreAnswer<L extends readonly string[]> {
   label: L[number]
   probability: number
   probabilities: number[]
+  rawLogprobs?: number[]
 }
 
 export type InferAnswer<Q extends QuestionDef> = Q extends NoulQuestion

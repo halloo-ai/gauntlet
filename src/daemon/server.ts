@@ -1,17 +1,32 @@
+import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs"
 import net from "node:net"
 import path from "node:path"
 import { runZeroConfigVerify } from "../zero-config.js"
+import { WarmMutatorPool } from "../mutator/runner.js"
 import type { DaemonRequest, DaemonResponse } from "./protocol.js"
 import { IncrementalTsService } from "./ts-service.js"
 import { WarmVitestPool } from "./vitest-pool.js"
 
+export function isNamedPipeEndpoint(endpoint: string): boolean {
+  return endpoint.startsWith("\\\\.\\pipe\\")
+}
+
 export function getDaemonSocketPath(repoRoot: string): string {
-  return path.join(path.resolve(repoRoot), ".gauntlet", "daemon.sock")
+  const absRoot = path.resolve(repoRoot)
+  if (process.platform === "win32") {
+    const hash = createHash("sha256").update(absRoot.toLowerCase()).digest("hex").slice(0, 16)
+    return `\\\\.\\pipe\\gauntlet-${hash}`
+  }
+  return path.join(absRoot, ".gauntlet", "daemon.sock")
 }
 
 export function getDaemonPidPath(repoRoot: string): string {
   return path.join(path.resolve(repoRoot), ".gauntlet", "daemon.pid")
+}
+
+export function getDaemonMetaPath(repoRoot: string): string {
+  return path.join(path.resolve(repoRoot), ".gauntlet", "daemon.json")
 }
 
 export interface DaemonHandle {
@@ -30,10 +45,11 @@ export async function startGauntletDaemon(
   const absRoot = path.resolve(repoRoot)
   const socketPath = getDaemonSocketPath(absRoot)
   const pidPath = getDaemonPidPath(absRoot)
+  const metaPath = getDaemonMetaPath(absRoot)
   const idleTimeoutMs = opts.idleTimeoutMs ?? 15 * 60 * 1000
 
-  mkdirSync(path.dirname(socketPath), { recursive: true })
-  if (existsSync(socketPath)) {
+  mkdirSync(path.join(absRoot, ".gauntlet"), { recursive: true })
+  if (!isNamedPipeEndpoint(socketPath) && existsSync(socketPath)) {
     try {
       unlinkSync(socketPath)
     } catch {
@@ -45,12 +61,14 @@ export async function startGauntletDaemon(
   let requestCount = 0
   let tsService: IncrementalTsService | null = null
   let vitestPool: WarmVitestPool | null = null
+  let mutatorPool: WarmMutatorPool | null = null
   let idleTimer: NodeJS.Timeout | null = null
 
   function getServices() {
     if (!tsService) tsService = new IncrementalTsService(absRoot)
     if (!vitestPool) vitestPool = new WarmVitestPool(absRoot)
-    return { tsService, vitestPool }
+    if (!mutatorPool) mutatorPool = new WarmMutatorPool(absRoot)
+    return { tsService, vitestPool, mutatorPool }
   }
 
   const server = net.createServer((socket) => {
@@ -82,7 +100,15 @@ export async function startGauntletDaemon(
       await vitestPool.close()
       vitestPool = null
     }
-    for (const p of [socketPath, pidPath]) {
+    if (mutatorPool) {
+      await mutatorPool.close()
+      mutatorPool = null
+    }
+    const filesToRemove = [pidPath, metaPath]
+    if (!isNamedPipeEndpoint(socketPath)) {
+      filesToRemove.push(socketPath)
+    }
+    for (const p of filesToRemove) {
       if (existsSync(p)) {
         try {
           unlinkSync(p)
@@ -133,6 +159,7 @@ export async function startGauntletDaemon(
             requests: requestCount,
             tsWarm: tsService !== null,
             vitestWarm: vitestPool !== null,
+            mutatorWarm: mutatorPool !== null,
           },
         }
         socket.write(`${JSON.stringify(resp)}\n`)
@@ -173,6 +200,20 @@ export async function startGauntletDaemon(
   })
 
   writeFileSync(pidPath, String(process.pid), "utf8")
+  writeFileSync(
+    metaPath,
+    JSON.stringify(
+      {
+        pid: process.pid,
+        socketPath,
+        startedAt,
+        platform: process.platform,
+      },
+      null,
+      2
+    ) + "\n",
+    "utf8"
+  )
   resetIdleTimer()
 
   return {

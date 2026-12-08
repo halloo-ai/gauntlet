@@ -25,9 +25,12 @@ export type {
   DecisionEvaluateResult,
 } from "./judge/primitives.js"
 export {
+  logSumExp,
   softmaxFromLogprobs,
   applyTemperatureScaling,
   fitTemperature,
+  computeEce,
+  computeBrier,
   classifyVetoProbability,
   DEFAULT_VETO_POLICY,
 } from "./judge/calibration.js"
@@ -37,13 +40,33 @@ export {
   HeuristicJudgeBackend,
   type DecisionBackend,
 } from "./judge/backends.js"
-export { createJudgeBackend, runDiffJudgeGates, type JudgeEngineConfig } from "./judge/engine.js"
+export {
+  createJudgeBackend,
+  DIFF_JUDGE_QUESTIONS,
+  runDiffJudgeGates,
+  touchesTestFile,
+  type JudgeEngineConfig,
+} from "./judge/engine.js"
+export {
+  analyzeAppSecSignals,
+  runLoop2Escalation,
+  type AppSecCategory,
+  type AppSecFinding,
+  type Loop2EscalationConfig,
+  type Loop2EscalationInput,
+  type Loop2EscalationOutcome,
+} from "./judge/escalate.js"
 export {
   instrumentTernaryMutants,
   type TernaryMutantDescriptor,
   type TernaryInstrumentResult,
 } from "./mutator/ternary-transform.js"
-export { runTernaryMutationGate, type TernaryMutationRunResult } from "./mutator/runner.js"
+export {
+  runTernaryMutationGate,
+  WarmMutatorPool,
+  type TernaryMutationRunResult,
+  type TernaryMutationGateOpts,
+} from "./mutator/runner.js"
 export { IncrementalTsService } from "./daemon/ts-service.js"
 export { WarmVitestPool, findAffectedTestFiles } from "./daemon/vitest-pool.js"
 export { startGauntletDaemon } from "./daemon/server.js"
@@ -57,6 +80,7 @@ export type {
   ZeroConfigVerdict,
   ZeroConfigVerifyParams,
   JudgeGateSummary,
+  Loop2EscalationSummary,
 } from "./daemon/protocol.js"
 export type {
   A11yNode,

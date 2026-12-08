@@ -1,4 +1,4 @@
-import { applyTemperatureScaling, softmaxFromLogprobs } from "./calibration.js"
+import { applyTemperatureScaling, logSumExp, softmaxFromLogprobs } from "./calibration.js"
 import type {
   ChoiceQuestion,
   DecisionEvaluateResult,
@@ -50,7 +50,13 @@ function buildOptionSpec(q: QuestionDef): {
   }
 }
 
-function mapProbsToAnswer(q: QuestionDef, probs: number[], rawProbs: number[]): unknown {
+function mapProbsToAnswer(
+  q: QuestionDef,
+  probs: number[],
+  rawProbs: number[],
+  rawLogprobs?: number[]
+): unknown {
+  const extra = rawLogprobs ? { rawLogprobs } : {}
   if (q.kind === "noul") {
     const pYes = Number((probs[0] ?? 0.5).toFixed(4))
     const rawYes = Number((rawProbs[0] ?? 0.5).toFixed(4))
@@ -58,6 +64,7 @@ function mapProbsToAnswer(q: QuestionDef, probs: number[], rawProbs: number[]): 
       value: pYes >= 0.5,
       probability: pYes,
       rawProbability: rawYes,
+      ...extra,
     }
   }
   if (q.kind === "choice") {
@@ -74,6 +81,7 @@ function mapProbsToAnswer(q: QuestionDef, probs: number[], rawProbs: number[]): 
       value: keys[bestIdx] ?? keys[0],
       probability: Number((probs[bestIdx] ?? 0).toFixed(4)),
       probabilities: probMap,
+      ...extra,
     }
   }
   const sq = q as ScoreQuestion
@@ -86,6 +94,7 @@ function mapProbsToAnswer(q: QuestionDef, probs: number[], rawProbs: number[]): 
     label: sq.rubric[bestIdx] ?? sq.rubric[0],
     probability: Number((probs[bestIdx] ?? 0).toFixed(4)),
     probabilities: probs.map((p) => Number(p.toFixed(4))),
+    ...extra,
   }
 }
 
@@ -114,8 +123,9 @@ export class OpenAILogprobsBackend implements DecisionBackend {
     this.baseUrl = opts.baseUrl.replace(/\/+$/, "")
     this.model = opts.model
     this.apiKey = opts.apiKey
-    this.temperature = opts.calibrationTemperature ?? 1.5
-    this.timeoutMs = opts.timeoutMs ?? 5000
+    this.temperature = opts.calibrationTemperature ?? 0.36
+    const envTimeout = Number(process.env.GAUNTLET_JUDGE_TIMEOUT_MS)
+    this.timeoutMs = opts.timeoutMs ?? (Number.isFinite(envTimeout) && envTimeout > 0 ? envTimeout : 5000)
   }
 
   async evaluate<Q extends Record<string, QuestionDef>>(input: {
@@ -173,11 +183,15 @@ export class OpenAILogprobsBackend implements DecisionBackend {
           }
 
           const firstChoice = data.choices?.[0]
-          const topList = firstChoice?.logprobs?.content?.[0]?.top_logprobs ?? []
-          const letterLogprobs = spec.letters.map((letter) => {
-            const match = topList.find((t) => t.token.trim().toUpperCase() === letter)
-            return match ? match.logprob : -15
-          })
+          const firstTokenEntry = firstChoice?.logprobs?.content?.[0]
+          const topList = [...(firstTokenEntry?.top_logprobs ?? [])]
+          if (
+            firstTokenEntry?.token &&
+            typeof firstTokenEntry.logprob === "number" &&
+            !topList.some((t) => t.token === firstTokenEntry.token && t.logprob === firstTokenEntry.logprob)
+          ) {
+            topList.push({ token: firstTokenEntry.token, logprob: firstTokenEntry.logprob })
+          }
 
           // Fallback if server didn't return top_logprobs
           if (topList.length === 0 && firstChoice?.message?.content) {
@@ -186,12 +200,23 @@ export class OpenAILogprobsBackend implements DecisionBackend {
             const fallback = spec.letters.map((_, i) => (i === idx ? 0 : -5))
             const raw = softmaxFromLogprobs(fallback, 1.0)
             const cal = applyTemperatureScaling(raw, this.temperature)
-            return [key, mapProbsToAnswer(q, cal, raw)] as const
+            return [key, mapProbsToAnswer(q, cal, raw, fallback)] as const
           }
+
+          const minObserved = topList.length > 0 ? Math.min(...topList.map((t) => t.logprob)) : -13
+          const missingFloor = Math.max(-20, Math.min(minObserved - 2.0, -12.0))
+
+          // Marginalize over surface token variants ("A", " A", "a") via log-sum-exp for SGLang/llama.cpp parity
+          const letterLogprobs = spec.letters.map((letter) => {
+            const variantLogprobs = topList
+              .filter((t) => t.token.trim().toUpperCase() === letter)
+              .map((t) => t.logprob)
+            return variantLogprobs.length > 0 ? logSumExp(variantLogprobs) : missingFloor
+          })
 
           const rawProbs = softmaxFromLogprobs(letterLogprobs, 1.0)
           const calProbs = softmaxFromLogprobs(letterLogprobs, this.temperature)
-          return [key, mapProbsToAnswer(q, calProbs, rawProbs)] as const
+          return [key, mapProbsToAnswer(q, calProbs, rawProbs, letterLogprobs)] as const
         } finally {
           clearTimeout(timer)
         }
@@ -267,7 +292,7 @@ export class MlxSidecarBackend implements DecisionBackend {
         const lps = data.logprobs[k] ?? [-1, -1]
         const rawProbs = softmaxFromLogprobs(lps, 1.0)
         const calProbs = softmaxFromLogprobs(lps, this.temperature)
-        answers[k] = mapProbsToAnswer(q, calProbs, rawProbs)
+        answers[k] = mapProbsToAnswer(q, calProbs, rawProbs, lps)
       }
 
       return {

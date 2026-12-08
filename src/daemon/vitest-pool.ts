@@ -223,7 +223,7 @@ export class WarmVitestPool {
 
     // Invalidate changed source and test files so Vite re-transforms only modified modules
     for (const rel of [...changedRelPaths, ...testRelPaths]) {
-      const abs = path.resolve(this.repoRoot, rel)
+      const abs = path.resolve(this.repoRoot, rel).split(path.sep).join("/")
       try {
         vitest.invalidateFile(abs)
       } catch {
