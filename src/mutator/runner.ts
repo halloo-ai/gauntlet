@@ -84,7 +84,7 @@ export class WarmMutatorPool {
         root: this.repoRoot,
         watch: false,
         run: true,
-        reporters: [],
+        reporters: [{ onInit() {} }],
         silent: true,
         isolate: false,
         fileParallelism: false,

@@ -197,7 +197,7 @@ export class WarmVitestPool {
       root: this.repoRoot,
       watch: false,
       run: true,
-      reporters: [],
+      reporters: [{ onInit() {} }],
       silent: true,
       passWithNoTests: true,
       pool: "forks",
