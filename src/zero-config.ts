@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { existsSync } from "node:fs"
+import { existsSync, realpathSync } from "node:fs"
 import path from "node:path"
 import { scanFileForAntiCheat } from "./anti-cheat.js"
 import { loadGauntletConfig } from "./config.js"
@@ -70,7 +70,13 @@ export async function runZeroConfigVerify(
   services: ZeroConfigServices = {}
 ): Promise<ZeroConfigVerdict> {
   const start = performance.now()
-  const repoRoot = path.resolve(params.repoRoot)
+  const resolvedRoot = path.resolve(params.repoRoot)
+  let repoRoot = resolvedRoot
+  try {
+    if (existsSync(resolvedRoot)) repoRoot = realpathSync.native(resolvedRoot)
+  } catch {
+    // keep resolved path
+  }
   const config = loadGauntletConfig(repoRoot)
 
   const { hunks } = collectGitDiff(repoRoot, params.diffRef)

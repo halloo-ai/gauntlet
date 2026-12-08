@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs"
 import path from "node:path"
 import type { Vitest } from "vitest/node"
 import { createVitest } from "vitest/node"
@@ -181,7 +181,12 @@ export class WarmVitestPool {
   private runs = 0
 
   constructor(repoRoot: string) {
-    this.repoRoot = path.resolve(repoRoot)
+    const resolved = path.resolve(repoRoot)
+    try {
+      this.repoRoot = existsSync(resolved) ? realpathSync.native(resolved) : resolved
+    } catch {
+      this.repoRoot = resolved
+    }
   }
 
   private async ensureReady(): Promise<{ vitest: Vitest; warm: boolean }> {

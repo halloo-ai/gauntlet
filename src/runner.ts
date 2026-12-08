@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process"
-import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { promisify } from "node:util"
@@ -211,11 +211,17 @@ const REPO_ROOT = ${JSON.stringify(repoRoot)};
 const WORKTREE_ROOT = ${JSON.stringify(worktreePath)};
 
 function canonicalPath(p: string): string {
+  const resolved = path.resolve(p)
   try {
-    return existsSync(p) ? realpathSync(p) : path.resolve(p);
+    return existsSync(resolved) ? realpathSync.native(resolved) : resolved
   } catch {
-    return path.resolve(p);
+    return resolved
   }
+}
+
+function canonicalPathKey(p: string): string {
+  const norm = canonicalPath(p).split(path.sep).join("/")
+  return process.platform === "win32" ? norm.toLowerCase() : norm
 }
 
 export default {
@@ -240,7 +246,7 @@ export default {
         }
         if (source.startsWith("@/")) {
           const baseRoot =
-            WORKTREE_ROOT && importer && canonicalPath(importer).startsWith(canonicalPath(WORKTREE_ROOT))
+            WORKTREE_ROOT && importer && canonicalPathKey(importer).startsWith(canonicalPathKey(WORKTREE_ROOT))
               ? WORKTREE_ROOT
               : process.cwd().includes("stryker-tmp")
                 ? process.cwd()
@@ -252,7 +258,7 @@ export default {
       load(id) {
         const target = process.env.GAUNTLET_MUTANT_TARGET;
         const replacement = process.env.GAUNTLET_MUTANT_SOURCE;
-        if (target && replacement && canonicalPath(id.split("?")[0]) === canonicalPath(target)) {
+        if (target && replacement && canonicalPathKey(id.split("?")[0]) === canonicalPathKey(target)) {
           return readFileSync(replacement, "utf8");
         }
         return null;
@@ -856,7 +862,14 @@ function isBrowserEntry(entry: ContractEntry): boolean {
 
 export async function runGauntletVerify(opts: VerifyOptions): Promise<GauntletVerdict> {
   const start = performance.now()
-  const { repoRoot, diffRef, tier } = opts
+  const rawRoot = path.resolve(opts.repoRoot)
+  let repoRoot = rawRoot
+  try {
+    if (existsSync(rawRoot)) repoRoot = realpathSync.native(rawRoot)
+  } catch {
+    // keep resolved path
+  }
+  const { diffRef, tier } = opts
   const config = loadGauntletConfig(repoRoot)
 
   // 1. Discover target contracts via --contract, visual discovery, or TS diff scoping

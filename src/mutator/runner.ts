@@ -30,6 +30,20 @@ export interface TernaryMutationGateOpts {
   mutatorPool?: WarmMutatorPool
 }
 
+function canonicalPath(p: string): string {
+  const resolved = path.resolve(p)
+  try {
+    return existsSync(resolved) ? realpathSync.native(resolved) : resolved
+  } catch {
+    return resolved
+  }
+}
+
+function pathKey(p: string): string {
+  const norm = canonicalPath(p).split(path.sep).join("/")
+  return process.platform === "win32" ? norm.toLowerCase() : norm
+}
+
 /**
  * Persistent warm Vitest instance with an in-memory ternary-mutator Vite plugin.
  * Eliminates per-turn `createVitest()` + `standalone()` startup overhead inside the daemon.
@@ -42,7 +56,7 @@ export class WarmMutatorPool {
   private runs = 0
 
   constructor(repoRoot: string, opts: { mutantTimeoutMs?: number } = {}) {
-    this.repoRoot = path.resolve(repoRoot)
+    this.repoRoot = canonicalPath(repoRoot)
     this.defaultTimeoutMs = opts.mutantTimeoutMs ?? 3000
   }
 
@@ -56,15 +70,7 @@ export class WarmMutatorPool {
       enforce: "pre" as const,
       transform(_code: string, id: string) {
         const cleanId = id.split("?")[0]
-        const resolved = path.resolve(cleanId)
-        let instrumented = activeInstrumented.get(resolved)
-        if (instrumented === undefined) {
-          try {
-            instrumented = activeInstrumented.get(realpathSync(resolved))
-          } catch {
-            // ignore
-          }
-        }
+        const instrumented = activeInstrumented.get(pathKey(cleanId))
         if (instrumented !== undefined) {
           return { code: instrumented, map: null }
         }
@@ -138,15 +144,9 @@ export class WarmMutatorPool {
           "(globalThis as any).__GM",
           "((globalThis as any).__GM ?? Number(process.env.GAUNTLET_ACTIVE_MUTANT || 0))"
         )
-        instrumentedByAbsPath.set(abs, patchedCode)
-        touchedAbsPaths.push(abs)
-        try {
-          const real = realpathSync(abs)
-          instrumentedByAbsPath.set(real, patchedCode)
-          if (real !== abs) touchedAbsPaths.push(real)
-        } catch {
-          // ignore realpath error
-        }
+        const canonAbs = canonicalPath(abs)
+        instrumentedByAbsPath.set(pathKey(canonAbs), patchedCode)
+        touchedAbsPaths.push(canonAbs)
         allMutants.push(...res.mutants)
         totalLoopsGuarded += res.loopsGuarded
         nextId += res.mutants.length
@@ -182,7 +182,7 @@ export class WarmMutatorPool {
       }
     }
     for (const testRel of opts.testRelPaths) {
-      const absTest = path.resolve(this.repoRoot, testRel)
+      const absTest = canonicalPath(path.resolve(this.repoRoot, testRel))
       try {
         vitest.invalidateFile(absTest.split(path.sep).join("/"))
       } catch {
